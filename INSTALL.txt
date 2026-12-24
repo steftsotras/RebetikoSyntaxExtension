@@ -1,0 +1,27 @@
+﻿REBETIKO SYNTAX FOR YOUTUBE: INSTALL ON A COMPUTER
+Needs Google Chrome 116 or newer.
+
+NEW INSTALL
+1. Extract the whole zip to a folder you will keep, for example Documents.
+   Chrome uses the files from there, so don't move or delete the folder later.
+2. In Chrome open  chrome://extensions  and turn on "Developer mode" (top right).
+3. Press "Load unpacked" and choose the folder named  extension.
+4. Open YouTube (reload it if it was already open), play a song, press Alt+S,
+   then press Start. There is nothing else to connect.
+
+UPDATE FROM AN EARLIER VERSION
+1. Replace the old  extension  folder with the new one, in the same place.
+   In another place Chrome sees a new extension, with an empty history.
+2. In  chrome://extensions  press the round arrow on Rebetiko Syntax.
+3. Reload YouTube.
+
+The clock button opens Up next, Recent and Lists. Alt+N plays the next song.
+If it says "Click the video once", click on the video.
+
+ON REBETIKOSYNTAX (rempetiko-syntax.vercel.app)
+Menu > "Add to RebetikoSyntax" opens the site with the video you are on. Choose
+the song and press the button. Signed in as an admin, the recording goes into
+the catalogue for everyone. Signed in as anyone else, it stays in your own
+recordings.
+While the extension is on, key, tuning, exact speed, voice and EQ also work on
+the YouTube videos that play inside RebetikoSyntax.

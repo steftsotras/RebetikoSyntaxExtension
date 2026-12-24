@@ -1,0 +1,37 @@
+{
+ "format": "syntax-songs",
+ "version": 1,
+ "sample": true,
+ "about": "Placeholder verses written for the design prototype. Not real songs.",
+ "songs": [
+  {
+   "id": "sample-el",
+   "title": "Δείγμα: Παίξε το πάλι",
+   "composer": "Στίχοι για δοκιμή",
+   "key": "Dm",
+   "bpm": 66,
+   "rhythm": "Ζεϊμπέκικο",
+   "lyrics": "[Κουπλέ]\n[Dm]Βραδιάζει στο λιμάνι [Gm]κι ανάβουν τα φανάρια\n[A7]κι εγώ μετράω κύματα [Dm]σαν άδεια δρομολόγια\n[Dm]Το μπουζουκάκι σιωπηλό [F]στον τοίχο κρεμασμένο\n[Gm]περίμενε το χέρι σου [A7]να πει το μαθημένο\n\n[Ρεφρέν]\n[F]Παίξε το πάλι [Gm]πιο αργά\n[A7]ώσπου να βγει [Dm]απ' την καρδιά\n[F]παίξε το πάλι [Gm]ώς το πρωί\n[A7]κάθε στροφή [Dm]και μια ζωή",
+   "videos": []
+  },
+  {
+   "id": "sample-en",
+   "title": "Sample: Play it again",
+   "composer": "Placeholder verse",
+   "key": "Dm",
+   "bpm": 66,
+   "lyrics": "[Verse]\n[Dm]Night comes to the harbour [Gm]and the lamps are lit\n[A7]and I count the waves [Dm]like empty sailings\n[Dm]The little bouzouki [F]hangs silent on the wall\n[Gm]waiting for your hand [A7]to say what it has learned\n\n[Chorus]\n[F]Play it again, [Gm]slower now\n[A7]until it comes [Dm]from the heart\n[F]play it again [Gm]until the morning\n[A7]every turn [Dm]is another life",
+   "videos": []
+  }
+ ],
+ "lists": [
+  {
+   "id": "sample-list",
+   "name": "Δείγμα λίστας / Sample list",
+   "songIds": [
+    "sample-el",
+    "sample-en"
+   ]
+  }
+ ]
+}
