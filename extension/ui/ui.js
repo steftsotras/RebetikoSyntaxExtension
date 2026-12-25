@@ -52,7 +52,7 @@ let shape = '', songShape = '';
 function gotState() {
   const p = pr(), s = JSON.stringify([D.video?.id, D.song?.id, D.song?.lyrics, D.lineTimes, D.marks.map((m) => m.t), dur()]);
   if (s !== songShape) {
-    songShape = s; ROWS = D.song?.lyrics ? SX.parseLyrics(D.song.lyrics) : []; LY = SX.timeLines(ROWS, D.lineTimes, D.marks, dur());
+    songShape = s; ROWS = D.song?.lyrics ? SX.parseLyrics(D.song.lyrics) : []; LY = SX.timeLines(ROWS, TIMING ? D.lineTimes : null, D.marks, dur());
     CH = LY.filter((l) => l.a != null).flatMap((l) => l.chords).sort((a, b) => a.t - b.t);
   }
   const next = JSON.stringify([D.video, D.marks, p.loopA, p.loopB, p.loopEnabled, p.trainer, p.countIn, p.tapeSpeed, p.eq, p.reducer, p.formant, D.lineTimes, D.saved, D.song?.id, D.song?.lyrics, D.song?.found?.url, D.match, D.original, D.ad, D.capA, D.mono, D.engine.problem, D.ready]);
@@ -76,7 +76,7 @@ function render() {
     const T = [['practise', t('Εξάσκηση', 'Practise')], ['lyrics', t('Στίχοι', 'Lyrics')], ['sound', t('Ήχος', 'Sound')]];
     b += songRow() + note() + `<div class="vt" role="tablist">${T.map(([k, l]) => `<button role="tab" data-a="view" data-v="${k}" aria-selected="${V.view === k}">${l}</button>`).join('')}</div>`
       + tiles(V.view !== 'practise') + `<div class="vb" role="tabpanel" data-k="${V.view + D.video.id}">${{ practise, lyrics, sound }[V.view]()}</div>` + dock();
-  } else b += songRow() + note() + tiles(false) + loopHead() + `<div class="vb" data-k="c">${secs()}</div>` + dock();
+  } else b += songRow() + note() + tiles(false) + `<div class="vb words" data-k="c${D.video.id}">${lyrics()}</div>` + dock();
   b += (V.menu ? '<div class="scrim" data-a="menu"></div>' : '') + menu() + cover()
     + (V.toast ? `<div class="toast" role="status"><span>${esc(V.toast.m)}</span>${V.toast.undo ? `<button data-a="undo">${t('Αναίρεση', 'Undo')}</button>` : ''}</div>` : '');
   surf.innerHTML = b;
@@ -239,7 +239,7 @@ const ACT = {
   },
   train(v) { const [k, d] = v.split(','), T = pr().trainer; send({ t: 'patch', practice: { trainer: { ...T, [k]: k === 'step' ? clamp(T.step + d * 0.01, 0.01, 0.2) : clamp(T.target + d * 0.05, 0.5, 2) } } }); },
   zoom(d) { P.zoom = clamp(P.zoom * (d > 0 ? 1.4 : 1 / 1.4), 10, 140); drawWave(); worker({ t: 'prefs', patch: { zoom: P.zoom } }); },
-  ls(d) { setPref({ lyricSize: clamp(P.lyricSize + +d, 14, 26) }); },
+  ls(d) { const S = SX.LYRIC_SIZES, i = S.findIndex((x) => x >= P.lyricSize); setPref({ lyricSize: S[clamp(i + +d, 0, S.length - 1)] }); },
   lang() { V.menu = null; setPref({ lang: EL ? 'en' : 'el' }); },
   follow() { V.follow = true; lastLn = -9; draw(); },
   line(i) { const l = LY[i]; if (l.a == null) return; V.follow = true; send({ t: 'seek', s: l.a }); },
@@ -250,6 +250,11 @@ const ACT = {
   htab(v) { V.htab = v; V.openList = null; V.sure = false; render(); if (v !== 'next') getHistory(); },
   async olist(v) { V.openList = v === '<' ? null : v; V.listSongs = v && v !== '<' ? await worker({ t: 'list', id: v }) : null; render(); },
   async forget() { if (!V.sure) { V.sure = true; render(); return; } V.sure = false; await worker({ t: 'forget' }); await getHistory(); toast(t('Το ιστορικό σβήστηκε', 'History cleared')); },
+  /** One video out of the history, with everything kept about it; Undo puts it all back. */
+  async forget1(id) {
+    const kept = await worker({ t: 'forget', videoId: id }); await getHistory();
+    if (kept) toast(t('Σβήστηκε από το ιστορικό', 'Removed from history'), async () => { await worker({ t: 'restore', kept }); getHistory(); });
+  },
   async q(id) { const on = inQueue(id); await setQueue(on ? { remove: id } : { add: [known.get(id)] }); if (!on) toast(t('Μπήκε στην ουρά', 'Added to the queue')); },
   async qall() { const n = V.queue.length; await setQueue({ add: listItems() }); toast(`${V.queue.length - n} ${t('στην ουρά', 'added to the queue')}`); },
   async qclear() { const was = V.queue; await setQueue({ clear: true }); toast(t('Η ουρά άδειασε', 'Queue emptied'), () => setQueue({ add: was })); },
@@ -311,7 +316,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('focusout', () => setTimeout(flushLater));
 document.addEventListener('pointerdown', (e) => { if (e.target.matches('input[type=range]')) dragging = e.target; }, true);
-for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { if (dragging) setTimeout(() => { dragging = null; flushLater(); }); });
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { if (dragging) setTimeout(() => { dragging?.blur(); dragging = null; flushLater(); }); });
 let wt = 0;
 document.addEventListener('wheel', (e) => {
   const x = e.target.closest('.tile');
@@ -349,12 +354,24 @@ document.addEventListener('drop', (e) => { const r = carried && qrow(e); if (!r)
 document.addEventListener('dragend', () => { carried = null; unmark(); });
 
 /* ---------- keys ---------- */
+/** In this window the shortcuts also work alone, without Alt, and space and ← → do what they do on YouTube.
+    Not while you type, in a menu or a page over the controls, or on a control you reached with Tab. */
+let tabbed = false;
+document.addEventListener('pointerdown', () => { tabbed = false; }, true);
+function plainKey(e) {
+  if (e.altKey || e.ctrlKey || e.metaKey || V.cover || V.menu || e.target.matches('input,textarea,select')) return null;
+  if (e.code === 'Space') return tabbed && e.target.matches('button,a') ? null : { t: 'toggle' };
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') return { t: 'by', s: e.code === 'ArrowLeft' ? -5 : 5 };
+  if (e.code === 'KeyS' || (V.hist && SIDE && /^Arrow/.test(e.code))) return null;      // the history scrolls
+  return SX.keyCommand({ altKey: true, code: e.code, shiftKey: e.shiftKey });
+}
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') tabbed = true;
   if (e.key === 'Escape') { if (V.cover || V.menu) { e.preventDefault(); if (V.cover) ACT.cover(); else ACT.menu(); } return; }
   if (e.target.matches('.bar') && !e.altKey && /^(Arrow(Left|Right)|Home|End)$/.test(e.key)) { send({ t: 'seek', s: e.key === 'Home' ? 0 : e.key === 'End' ? dur() - 1 : now() + (e.key === 'ArrowLeft' ? -5 : 5) }); e.preventDefault(); return; }
   if (e.target.matches('.edl input') && e.key === 'Enter') { e.target.blur(); return; }
   if (e.key === 'Enter' && !V.busy && e.target.id === 'fq') { e.preventDefault(); ACT.find(); return; }
-  const c = SX.keyCommand(e); if (!c) return;
+  const c = SX.keyCommand(e) ?? plainKey(e); if (!c || (e.repeat && !['step', 'by'].includes(c.t))) return;
   e.preventDefault();
   if (c.t === 'panel') window.close(); else if (!noVideo() && P.started) send(c);
 });

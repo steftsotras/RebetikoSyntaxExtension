@@ -248,7 +248,7 @@
   };
   const WORKER = {
     load: (m) => isId(m.videoId), save: (m) => isId(m.videoId) && m.patch && typeof m.patch === 'object', played: (m) => isId(m.videoId) && num(m.seconds) != null && m.seconds > 0 && m.seconds < 3600,
-    match: (m) => isId(m.video?.id), history: () => true, forget: (m) => m.videoId === undefined || isId(m.videoId), search: (m) => typeof m.q === 'string' && m.q.length <= 200, song: (m) => isSongId(m.songId),
+    match: (m) => isId(m.video?.id), history: () => true, forget: (m) => m.videoId === undefined || isId(m.videoId), restore: (m) => isId(m.kept?.video?.videoId) && Array.isArray(m.kept.sessions), search: (m) => typeof m.q === 'string' && m.q.length <= 200, song: (m) => isSongId(m.songId),
     lists: () => true, list: (m) => isSongId(m.id), import: (m) => !!m.data, prefs: (m) => m.patch === undefined || typeof m.patch === 'object',
     next: () => true, queue: (m) => (m.remove === undefined || isId(m.remove)) && (m.add === undefined || (Array.isArray(m.add) && m.add.length <= 1000)) && (m.move === undefined || (isId(m.move?.id) && Number.isInteger(m.move.to) && m.move.to >= 0)),
     keepLyrics: (m) => isSongId(m.songId) && typeof m.pick?.lyrics === 'string' && m.pick.lyrics.length <= 50000,
@@ -268,6 +268,8 @@
     return k[0] === 'step' ? { t: 'step', k: k[1], d: k[2], fine: !!e.shiftKey } : { t: k[0] };
   }
 
+  /** The sizes of the lyrics, in px: small steps to read, large ones to see from the music stand. */
+  const LYRIC_SIZES = Object.freeze([14, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48, 56, 64]);
   const PREFS = Object.freeze({ lang: '', remember: true, pageButton: true, chords: true, lyricSize: 16, zoom: 34, started: false, tab: 'practise', catalog: true, finder: true });
   function cleanPrefs(p) {
     const out = {};
@@ -275,7 +277,7 @@
     for (const k of ['remember', 'pageButton', 'chords', 'started', 'catalog', 'finder']) if (typeof p[k] === 'boolean') out[k] = p[k];
     if (['', 'el', 'en'].includes(p.lang)) out.lang = p.lang;
     if (['practise', 'lyrics', 'sound'].includes(p.tab)) out.tab = p.tab;
-    if (num(p.lyricSize) != null) out.lyricSize = clamp(p.lyricSize, 14, 26);
+    if (num(p.lyricSize) != null) out.lyricSize = clamp(p.lyricSize, LYRIC_SIZES[0], LYRIC_SIZES.at(-1));
     if (num(p.zoom) != null) out.zoom = clamp(p.zoom, 10, 140);
     return out;
   }
@@ -283,6 +285,6 @@
   globalThis.SX = {
     clamp, num, LIMITS, defaults, cleanPractice, isDefault, centsToHz, hzToCents, soundOf, heardSemis, heardTime, fixLoop, loopWait, intoLoop, trainerNext,
     sortMarks, markEnd, markAt, inLoop, addMark, cleanMark, transpose, isChord, parseLyrics, timeLines, fold, titleWords: (s) => words(s).filter((w) => !ARTICLES.has(w)), scoreSong, findSong, searchSongs, readImport,
-    PEAKS_PER_SECOND, newPeaks, putPeak, packPeaks, unpackPeaks, dayKey, byDay, editQueue, okForDeck: (m) => check(DECK, m), okForWorker: (m) => check(WORKER, m), isVideoId: isId, keyCommand, PREFS, cleanPrefs
+    PEAKS_PER_SECOND, newPeaks, putPeak, packPeaks, unpackPeaks, dayKey, byDay, editQueue, okForDeck: (m) => check(DECK, m), okForWorker: (m) => check(WORKER, m), isVideoId: isId, keyCommand, PREFS, LYRIC_SIZES, cleanPrefs
   };
 })();

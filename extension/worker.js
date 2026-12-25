@@ -138,8 +138,20 @@ const DO = {
         for (const x of await wait(songs.getAll())) if (x.from === 'catalog') await wait(songs.delete(x.id));   // they tell what you practised
         return true;
       }
-      await wait(v.delete(videoId)); await wait(p.delete(videoId));
-      for (const k of await wait(s.index('videoId').getAllKeys(videoId))) await wait(s.delete(k)); return true;
+      const video = await wait(v.get(videoId)); if (!video) return null;
+      const kept = { video, peaks: (await wait(p.get(videoId))) ?? null, sessions: await wait(s.index('videoId').getAll(videoId)), song: null };
+      await wait(v.delete(videoId)); await wait(p.delete(videoId)); for (const x of kept.sessions) await wait(s.delete(x.id));
+      const of = (r) => r.link ?? r.songId, id = of(video), song = id && (await wait(songs.get(id)));   // the catalogue's copy goes with its last video
+      if (song?.from === 'catalog' && !(await wait(v.getAll())).some((r) => of(r) === id)) { kept.song = song; await wait(songs.delete(id)); }
+      return kept;
+    });
+  },
+  /** What `forget` gave back for one video, unless it was opened again meanwhile. */
+  async restore({ kept }) {
+    return tx(['videos', 'peaks', 'sessions', 'songs'], 'readwrite', async (v, p, s, songs) => {
+      if (await wait(v.get(kept.video.videoId))) return false;
+      await wait(v.put(kept.video)); if (kept.peaks) await wait(p.put(kept.peaks)); for (const x of kept.sessions) await wait(s.put(x));
+      if (kept.song && !(await wait(songs.get(kept.song.id)))) await wait(songs.put(kept.song)); return true;
     });
   },
   async lists() { return (await all('lists')).map((l) => ({ id: l.id, name: l.name, n: l.songIds.length })); },

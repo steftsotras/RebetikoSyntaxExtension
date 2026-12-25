@@ -8,6 +8,32 @@ On RebetikoSyntax itself, the same tools work on the videos that play there.
 **Add to RebetikoSyntax**, in the extension's menu, saves the video you are on
 as a recording of a song.
 
+![A 1940 recording on YouTube, with the extension beside it: the lyrics, and buttons for key, speed and tuning](docs/panel.jpg)
+
+It opens beside the video, or as a small window from the toolbar:
+
+<img src="docs/popup.png" width="380" alt="The small window: key, speed, tuning, and the lyrics under them">
+
+## Shortcuts
+
+In the extension's window they work on their own. On the YouTube page, hold
+**Alt**.
+
+| | |
+| --- | --- |
+| `↑` `↓` | key, a semitone at a time |
+| `-` `=` | slower, faster |
+| `[` `]` | tuning |
+| `A` | start a loop, then end it |
+| `L` | loop on, off |
+| `1` … `9` | loop a section |
+| `M` | marker here |
+| `R` | back to the start of the loop |
+| `N` | next in the queue |
+| `0` | everything as recorded |
+
+Only in its window: `space` plays and pauses, `←` `→` move 5 seconds.
+
 ## Install
 
 Needs Chrome 116 or newer, on a computer.

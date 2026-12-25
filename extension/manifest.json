@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rebetiko Syntax for YouTube",
   "short_name": "Rebetiko Syntax",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Practise rebetiko on YouTube and on RebetikoSyntax: change key, speed and tuning, loop any part, and follow the lyrics.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel"],
@@ -21,6 +21,10 @@
     "js": ["core/core.js", "core/sources.js", "page/youtube.js", "page/engine.js", "page/embed.js"],
     "all_frames": true,
     "run_at": "document_idle"
+  }, {
+    "matches": ["https://rempetiko-syntax.vercel.app/*"],
+    "js": ["page/here.js"],
+    "run_at": "document_start"
   }],
   "web_accessible_resources": [{ "resources": ["vendor/stretch-worklet.js", "page/tuner-worklet.js"], "matches": ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"] }]
 }

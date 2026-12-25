@@ -18,6 +18,12 @@ UPDATE FROM AN EARLIER VERSION
 The clock button opens Up next, Recent and Lists. Alt+N plays the next song.
 If it says "Click the video once", click on the video.
 
+KEYS
+In the extension's window: arrows up and down change the key, - and = the speed,
+[ and ] the tuning, left and right move 5 seconds, space plays and pauses.
+On the YouTube page the same keys work together with Alt, except space, left
+and right, which are YouTube's own. Menu > "Shortcuts" has them all.
+
 ON REBETIKOSYNTAX (rempetiko-syntax.vercel.app)
 Menu > "Add to RebetikoSyntax" opens the site with the video you are on. Choose
 the song and press the button. Signed in as an admin, the recording goes into

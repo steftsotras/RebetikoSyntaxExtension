@@ -38,13 +38,13 @@
   function publish() { if (queued) return; queued = true; queueMicrotask(() => { queued = false; post({ t: 'state', state: state() }); face(); }); }
   const tick = () => ports.size && post({ t: 'tick', transport: transport() });
   const say = (kind, extra = {}) => post({ t: 'event', kind, ...extra });
-  /** The badge on the toolbar and the text on the page's button. */
+  /** The badge on the toolbar and the page's button: only its mark, and what you changed. */
   function face() {
     const p = S.practice, on = S.video && !S.ad, k = on ? Math.round(SX.heardSemis(p, { original: S.original, soundOn: soundOn() })) : 0;
     const text = k ? (k > 0 ? '+' : '−') + Math.abs(k) : '';
     if (text !== lastBadge) { lastBadge = text; ask({ t: 'badge', text }); }
     const el_ = prefs.lang === 'el', speed = on && !S.original && p.speed !== 1 ? Math.round(p.speed * 100) + '%' : '';
-    button.update({ show: alive && prefs.pageButton && S.video?.kind === 'video' || alive && prefs.pageButton && S.video?.kind === 'live', green: el_, text: [text, speed].filter(Boolean).join(' · ') || (el_ ? 'Εξάσκηση' : 'Practise'), name: el_ ? 'Εξάσκηση με Rebetiko Syntax (Alt+S)' : 'Practise with Syntax (Alt+S)' });
+    button.update({ show: alive && prefs.pageButton && S.video?.kind === 'video' || alive && prefs.pageButton && S.video?.kind === 'live', green: el_, text: [text, speed].filter(Boolean).join(' · '), name: el_ ? 'Εξάσκηση με Rebetiko Syntax (Alt+S)' : 'Practise with Syntax (Alt+S)' });
   }
 
   /* ---------- applying ---------- */

@@ -10,6 +10,9 @@ const worker = (m) => chrome.runtime.sendMessage(m).catch(() => null);
 let D = null, P = { ...SX.PREFS }, peaks = null, heardCount = 0, topPeak = 1, LY = [], ROWS = [], CH = [], EL = true;
 const V = { conn: 'wait', tab: null, view: 'practise', hist: false, menu: null, cover: null, toast: null, edit: false, timing: false, follow: true, hq: '', lq: '', busy: false, found: null, queue: [], hs: null, fs: null, fq: '', fr: null, ferr: null, htab: 'recent', openList: null, rows: null, lists: null, listSongs: null, sure: false };
 
+/** Setting a time for each line by hand. Off for now: the lyrics stay still. */
+const TIMING = false;
+
 const t = (el, en) => (EL ? el : en);
 const NAME = () => 'Rebetiko Syntax';
 const MOD = /Mac/.test(navigator.platform) ? '⌥' : 'Alt';
@@ -130,7 +133,7 @@ function noLyrics() {
   if (D.match?.down) return `<div class="empty"><h3>${t('Ο κατάλογος δεν απάντησε', 'The catalogue did not answer')}</h3><p>${t('Έλεγξε τη σύνδεσή σου. Όλα τα άλλα δουλεύουν κανονικά.', 'Check your connection. Everything else works as usual.')}</p><button class="btn" data-a="again">${icon('refresh-cw', 18)}${t('Ξανά', 'Try again')}</button></div>`;
   if (D.song) return `<div class="empty"><p>${t('Το τραγούδι είναι στη βάση, αλλά χωρίς στίχους.', 'The song is in the database, but without lyrics.')}</p><button class="btn primary" data-a="finder">${icon('search', 18)}${t('Βρες στίχους', 'Find lyrics')}</button></div>`;
   if (D.match?.any) return `<div class="empty"><h3>${t('Δεν βρήκαμε στίχους για αυτό το βίντεο', 'No lyrics found for this video')}</h3><p>${t('Αν το τραγούδι υπάρχει στη βάση με άλλο όνομα, σύνδεσέ το μία φορά και θα το θυμόμαστε. Όλα τα άλλα δουλεύουν και χωρίς στίχους.', 'If the song is in the database under another name, link it once and we will remember. Everything else works without lyrics.')}</p><button class="btn primary" data-a="cover" data-v="link">${icon('link', 18)}${t('Βρες το τραγούδι', 'Find the song')}</button></div>`;
-  return `<div class="empty"><h3>${t('Δεν έχεις φέρει τραγούδια ακόμα', 'No songs here yet')}</h3><p>${t('Φέρε ένα αρχείο με τα τραγούδια σου ή δες πρώτα πώς δουλεύει με ένα δείγμα.', 'Import a file with your songs, or see how it works with a sample first.')}</p><button class="btn primary" data-a="import">${icon('upload', 18)}${t('Φέρε αρχείο', 'Import a file')}</button><button class="btn" data-a="cover" data-v="sources">${icon('list-music', 18)}${t('Άνοιξε τον κατάλογο', 'Turn on the catalogue')}</button><button class="btn" data-a="sample">${t('Δοκίμασε με δείγμα', 'Try a sample')}</button></div>`;
+  return `<div class="empty"><h3>${t('Δεν έχεις φέρει τραγούδια ακόμα', 'No songs here yet')}</h3><p>${t('Φέρε ένα αρχείο με τα τραγούδια σου ή δες πρώτα πώς δουλεύει με ένα δείγμα.', 'Import a file with your songs, or see how it works with a sample first.')}</p>${SIDE ? `<button class="btn primary" data-a="import">${icon('upload', 18)}${t('Φέρε αρχείο', 'Import a file')}</button>` : ''}<button class="btn" data-a="cover" data-v="sources">${icon('list-music', 18)}${t('Άνοιξε τον κατάλογο', 'Turn on the catalogue')}</button><button class="btn" data-a="sample">${t('Δοκίμασε με δείγμα', 'Try a sample')}</button></div>`;
 }
 /** Where chosen words came from, and a way to choose again. */
 function foundNote() {
@@ -138,7 +141,8 @@ function foundNote() {
   return `<div class="from sub"><span>${t('Στίχοι από', 'Lyrics from')} ${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noreferrer">${name}</a>` : name}</span><button class="btn" data-a="finder">${t('Άλλοι στίχοι', 'Other lyrics')}</button></div>`;
 }
 function lyrics() {
-  if (!LY.length) return noLyrics();
+  const title = SIDE ? '' : `<h3>${t('Στίχοι', 'Lyrics')}</h3>`;
+  if (!LY.length) return (title && `<div class="lyt">${title}</div>`) + noLyrics();
   const l = loopOn(), has = (x) => !!l && x?.a != null && x.a >= l.a - 0.1 && x.b <= l.b + 0.1, byRow = new Map(LY.map((x) => [x.row, x])), anyTime = LY.some((x) => x.a != null);
   let h = '';
   ROWS.forEach((r, i) => {
@@ -148,11 +152,11 @@ function lyrics() {
     if (V.timing) side = x.a == null ? '' : `<span class="t num">${mt(x.a)}</span>` + ib('untime', 'x', t('Σβήσε τον χρόνο', 'Clear the time'), { v: k, size: 16 });
     else if (nxt) side = ib('lnadd', 'plus', t('Μαζί και αυτός ο στίχος', 'Add this line to the loop'), { v: k, size: 18 });
     else if (x.a != null) side = ib('lnloop', 'repeat', on && l.b - l.a < 13 ? t('Σταμάτα την επανάληψη', 'Stop looping') : t('Επανάλαβε τον στίχο', 'Loop this line'), { v: k, size: 18, extra: `aria-pressed="${on}"` });
-    h += `<div class="ln ${on ? 'lp' : ''} ${on && !before ? 'lp1' : ''} ${on && !has(LY[k + 1]) ? 'lpz' : ''} ${nxt ? 'nxt' : ''}" data-ln="${k}"><button class="tx" data-a="${V.timing ? 'time' : 'line'}" data-v="${k}">${lineHtml(x)}</button>${side}</div>`;
+    h += `<div class="ln ${x.a == null && !V.timing ? 'still' : ''} ${on ? 'lp' : ''} ${on && !before ? 'lp1' : ''} ${on && !has(LY[k + 1]) ? 'lpz' : ''} ${nxt ? 'nxt' : ''}" data-ln="${k}"><button class="tx" data-a="${V.timing ? 'time' : 'line'}" data-v="${k}">${lineHtml(x)}</button>${side}</div>`;
   });
   const chip = (k, on, label, dis) => `<button class="chip" data-a="tog" data-v="${k}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${label}</button>`;
-  const hint = V.timing ? t('Παίξε το τραγούδι και πάτα κάθε στίχο τη στιγμή που αρχίζει.', 'Play the song and tap each line as it begins.') : anyTime ? '' : t('Πάτα «Χρόνοι» για να ακολουθούν οι στίχοι τη μουσική.', 'Press Timing to make the lyrics follow the music.');
-  return `<div class="lyt">${LY.some((x) => x.chords.length) ? chip('chords', P.chords, t('Συγχορδίες', 'Chords')) : ''}${chip('timing', V.timing, t('Χρόνοι', 'Timing'), off() || isLive())}<span class="sp"></span>${ib('ls', 'minus', t('Μικρότερα γράμματα', 'Smaller text'), { v: -2, size: 16 })}${icon('type', 18)}${ib('ls', 'plus', t('Μεγαλύτερα γράμματα', 'Larger text'), { v: 2, size: 16 })}</div>${hint ? `<p class="sub" style="padding:4px 16px">${hint}</p>` : ''}<div class="ly ${P.chords ? '' : 'nochords'}" style="--ls:${P.lyricSize}px">${h}${foundNote()}</div><div class="tonow" id="tonow" hidden><button class="btn primary" data-a="follow">${t('Πήγαινε εκεί που παίζει', 'Back to now')}</button></div>`;
+  const hint = V.timing ? t('Παίξε το τραγούδι και πάτα κάθε στίχο τη στιγμή που αρχίζει.', 'Play the song and tap each line as it begins.') : anyTime || !TIMING ? '' : t('Πάτα «Χρόνοι» για να ακολουθούν οι στίχοι τη μουσική.', 'Press Timing to make the lyrics follow the music.');
+  return `<div class="lyt">${title}${LY.some((x) => x.chords.length) ? chip('chords', P.chords, t('Συγχορδίες', 'Chords')) : ''}${TIMING ? chip('timing', V.timing, t('Χρόνοι', 'Timing'), off() || isLive()) : ''}<span class="sp"></span>${ib('ls', 'minus', t('Μικρότερα γράμματα', 'Smaller text'), { v: -1, size: 16, dis: P.lyricSize <= SX.LYRIC_SIZES[0] })}${icon('type', 18)}${ib('ls', 'plus', t('Μεγαλύτερα γράμματα', 'Larger text'), { v: 1, size: 16, dis: P.lyricSize >= SX.LYRIC_SIZES.at(-1) })}</div>${hint ? `<p class="sub" style="padding:4px 16px">${hint}</p>` : ''}<div class="ly ${P.chords ? '' : 'nochords'}" style="--ls:${P.lyricSize}px">${h}${foundNote()}</div><div class="tonow" id="tonow" hidden><button class="btn primary" data-a="follow">${t('Πήγαινε εκεί που παίζει', 'Back to now')}</button></div>`;
 }
 
 /* ---------- sound ---------- */
@@ -182,11 +186,11 @@ const known = new Map();   // what a row says about a video, for when it goes to
 const inQueue = (id) => V.queue.some((x) => x.videoId === id);
 function vrow(r, side) {
   const { videoId } = r; if (!videoId) return row(r); known.set(videoId, r); const on = inQueue(videoId);
-  return `<div class="hw">${row(r)}${side ?? ib('q', on ? 'list-check' : 'list-plus', on ? t('Βγάλ’ το από την ουρά', 'Remove from the queue') : t('Στην ουρά', 'Add to the queue'), { v: videoId, size: 18, extra: `aria-pressed="${on}"` })}</div>`;
+  return `<div class="hw">${row(r)}${side ?? (r.gone ? ib('forget1', 'x', t('Σβήσ’ το από το ιστορικό', 'Remove from history'), { v: videoId, size: 18 }) : '') + ib('q', on ? 'list-check' : 'list-plus', on ? t('Βγάλ’ το από την ουρά', 'Remove from the queue') : t('Στην ουρά', 'Add to the queue'), { v: videoId, size: 18, extra: `aria-pressed="${on}"` })}</div>`;
 }
 /** `sub` is plain text here; `left` is ready HTML. */
 const row = ({ videoId, title, sub, left, duration }) => `<button class="hr ${videoId ? '' : 'off'}" data-a="open" data-v="${videoId ?? ''}" ${videoId ? '' : 'disabled'}><span class="thumb">${videoId ? `<img loading="lazy" alt="" src="${thumb(videoId)}">` : ''}${duration ? `<span class="dur num">${mmss(duration)}</span>` : ''}</span><span class="g"><b class="clip2">${esc(title)}</b><span class="sub clip1" style="display:block">${esc(sub)}</span>${left ? `<span class="left clip1" style="display:block">${left}</span>` : ''}</span></button>`;
-const hrow = (r) => vrow({ ...r, title: r.song?.title || r.title || 'YouTube', sub: r.song?.performer || r.song?.composer || r.channel, left: !noVideo() && r.videoId === D.video.id ? t('Παίζει τώρα', 'Playing now') : leftAt(r) });
+const hrow = (r, gone = false) => vrow({ ...r, gone, title: r.song?.title || r.title || 'YouTube', sub: r.song?.performer || r.song?.composer || r.channel, left: !noVideo() && r.videoId === D.video.id ? t('Παίζει τώρα', 'Playing now') : leftAt(r) });
 function dayName(key) {
   const y = new Date(); y.setDate(y.getDate() - 1);
   if (key === SX.dayKey(Date.now())) return t('Σήμερα', 'Today');
@@ -206,7 +210,7 @@ function listsView(rows) {
   const saved = rows.filter((r) => r.saved), own = { id: '', name: t('Αποθηκευμένα', 'Saved'), n: saved.length };
   if (V.openList == null) return [own, ...(V.lists ?? [])].map((l) => `<button class="hr" data-a="olist" data-v="${esc(l.id)}"><span class="cv">${icon(l.id ? 'list-music' : 'bookmark')}</span><span class="g"><b>${esc(l.name)}</b><span class="sub num" style="display:block">${l.n} ${l.n === 1 ? t('τραγούδι', 'song') : t('τραγούδια', 'songs')}</span></span>${icon('chevron-right', 18)}</button>`).join('');
   const X = V.openList === '' ? own : V.listSongs; if (!X) return '';
-  const body = X === own ? saved.map(hrow).join('') || nothing(t('Πάτα τον σελιδοδείκτη δίπλα στον τίτλο για να κρατήσεις ένα τραγούδι.', 'Press the bookmark beside a title to keep a song.')) : X.songs.map(srow).join('');
+  const body = X === own ? saved.map((r) => hrow(r)).join('') || nothing(t('Πάτα τον σελιδοδείκτη δίπλα στον τίτλο για να κρατήσεις ένα τραγούδι.', 'Press the bookmark beside a title to keep a song.')) : X.songs.map(srow).join('');
   return `<div class="lh" style="padding-left:4px">${ib('olist', 'arrow-left', t('Πίσω στις λίστες', 'Back to lists'), { v: '<' })}<h3 class="clip1" style="padding:0;flex:1">${esc(X.name)}</h3>${listItems().length ? `<button class="btn" data-a="qall">${icon('list-plus', 16)}${t('Όλα στην ουρά', 'Queue all')}</button>` : ''}</div>` + body;
 }
 function histList() {
@@ -215,12 +219,12 @@ function histList() {
     const w = SX.fold(V.hq).split(' '), r = rows.filter((x) => { const h = SX.fold([x.title, x.channel, x.song?.title, x.song?.performer, x.song?.composer].join(' ')); return w.every((q) => h.includes(q)); });
     const have = new Set(r.map((x) => x.videoId)), hs = V.hs?.q === V.hq.trim() ? V.hs : null, more = (hs?.songs ?? []).filter((s) => s.videoId && !have.has(s.videoId));
     const end = !hs ? (V.hq.trim().length > 1 ? `<p class="sub" style="padding:8px 16px">${t('Ψάχνω στον κατάλογο…', 'Looking in the catalogue…')}</p>` : '') : hs.down ? `<p class="sub" style="padding:8px 16px">${t('Ο κατάλογος δεν απάντησε.', 'The catalogue did not answer.')}</p>` : '';
-    return (r.length ? `<h3>${t('Στο ιστορικό σου', 'In your history')}</h3>${r.map(hrow).join('')}` : '') + (more.length ? `<h3>${t('Στον κατάλογο', 'In the catalogue')}</h3>${more.map(srow).join('')}` : '') + end || nothing(t('Δεν βρέθηκε κάτι.', 'Nothing found.'));
+    return (r.length ? `<h3>${t('Στο ιστορικό σου', 'In your history')}</h3>${r.map((x) => hrow(x, true)).join('')}` : '') + (more.length ? `<h3>${t('Στον κατάλογο', 'In the catalogue')}</h3>${more.map(srow).join('')}` : '') + end || nothing(t('Δεν βρέθηκε κάτι.', 'Nothing found.'));
   }
   if (V.htab === 'next') return queueView();
   if (V.htab === 'lists') return listsView(rows);
   if (!rows.length) return nothing(t('Εδώ θα βρίσκεις ό,τι παίζεις και μελετάς, όπως το άφησες. Μπαίνουν τα τραγούδια του καταλόγου που ακούς με το παράθυρο ανοιχτό και κάθε βίντεο που αλλάζεις.', 'What you play and practise shows up here, just as you left it: catalogue songs you play with this window open, and any video you change.'));
-  return SX.byDay(rows).map((g) => `<h3>${dayName(g.day)}</h3>${g.rows.map(hrow).join('')}`).join('') + `<div style="padding:16px"><button class="btn" data-a="forget">${icon('trash-2', 16)}${V.sure ? t('Σίγουρα; Πάτα ξανά', 'Sure? Press again') : t('Σβήσε το ιστορικό', 'Clear history')}</button></div>`;
+  return SX.byDay(rows).map((g) => `<h3>${dayName(g.day)}</h3>${g.rows.map((r) => hrow(r, true)).join('')}`).join('') + `<div style="padding:16px"><button class="btn" data-a="forget">${icon('trash-2', 16)}${V.sure ? t('Σίγουρα; Πάτα ξανά', 'Sure? Press again') : t('Σβήσε το ιστορικό', 'Clear history')}</button></div>`;
 }
 const historyView = () => `<div class="hi"><div class="top"><label class="field">${icon('search', 18)}<span class="sr">${t('Αναζήτηση', 'Search')}</span><input id="hq" type="search" value="${esc(V.hq)}" placeholder="${t('Τραγούδι ή τραγουδιστής', 'Song or singer')}"></label><div class="chips" ${V.hq ? 'hidden' : ''}><button class="chip" data-a="htab" data-v="next" aria-pressed="${V.htab === 'next'}">${t('Επόμενα', 'Up next')}${V.queue.length ? ` <span class="num">${V.queue.length}</span>` : ''}</button><button class="chip" data-a="htab" data-v="recent" aria-pressed="${V.htab === 'recent'}">${t('Πρόσφατα', 'Recent')}</button><button class="chip" data-a="htab" data-v="lists" aria-pressed="${V.htab === 'lists'}">${t('Λίστες', 'Lists')}</button></div></div><div id="hl">${histList()}</div></div>`;
 
@@ -261,7 +265,7 @@ function cover() {
   if (V.cover === 'keys') {
     const T = t('Συντομεύσεις', 'Shortcuts'), K = (k) => k.map((x) => `<kbd>${x}</kbd>`).join('');
     const R = [[t('Τόνος κάτω, πάνω', 'Key down, up'), ['↓', '↑']], [t('Πιο αργά, πιο γρήγορα', 'Slower, faster'), ['−', '=']], [t('Κούρδισμα κάτω, πάνω', 'Tuning down, up'), ['[', ']']], [t('Επανάληψη ενός μέρους', 'Loop a section'), ['1', '…', '9']], [t('Επανάληψη ναι, όχι', 'Loop on, off'), ['L']], [t('Αρχή και μετά τέλος, A–B', 'Start, then end, A–B'), ['A']], [t('Πίσω στην αρχή της επανάληψης', 'Back to the start of the loop'), ['R']], [t('Σημάδι εδώ', 'Marker here'), ['M']], [t('Το επόμενο στην ουρά', 'Next in the queue'), ['N']], [t('Όλα όπως στον δίσκο', 'Reset everything'), ['0']], [t('Άνοιγμα, κλείσιμο', 'Open, close'), ['S']]];
-    return `<div class="cover" role="dialog" aria-label="${T}">${coverHead(T)}<p class="sub" style="padding:0 16px">${t(`Μαζί με το ${MOD}. Δουλεύουν και μέσα στη σελίδα, με ελληνικό ή αγγλικό πληκτρολόγιο.`, `Together with ${MOD}. They also work on the page itself, on any keyboard layout.`)}</p><div class="keys"><h4>${MOD} +</h4>${R.map(([l, k]) => `<span>${l}</span><span>${K(k)}</span>`).join('')}<h4>${t('Μένουν στο YouTube', 'Left to YouTube')}</h4><span style="grid-column:1/-1;flex-wrap:wrap">${K([t('κενό', 'space'), 'K', 'J', 'L', 'M', 'F', 'C', 'T', 'I', '0–9', ',', '.', '← →', '↑ ↓'])}</span></div></div>`;
+    return `<div class="cover" role="dialog" aria-label="${T}">${coverHead(T)}<p class="sub" style="padding:0 16px">${t(`Σε αυτό το παράθυρο δουλεύουν και μόνα τους. Στη σελίδα του YouTube, μαζί με το ${MOD}.`, `In this window they also work on their own. On the YouTube page, hold ${MOD}.`)}</p><div class="keys"><h4>${t('Μόνο εδώ', 'Only here')}</h4><span>${t('Αναπαραγωγή, παύση', 'Play, pause')}</span><span>${K([t('κενό', 'space')])}</span><span>${t('5 δευτερόλεπτα πίσω, μπροστά', 'Back, forward 5 seconds')}</span><span>${K(['←', '→'])}</span><h4>${t(`Εδώ, ή παντού με ${MOD} +`, `Here, or anywhere with ${MOD} +`)}</h4>${R.map(([l, k]) => `<span>${l}</span><span>${K(k)}</span>`).join('')}<h4>${t('Μένουν στο YouTube', 'Left to YouTube')}</h4><span style="grid-column:1/-1;flex-wrap:wrap">${K([t('κενό', 'space'), 'K', 'J', 'L', 'M', 'F', 'C', 'T', 'I', '0–9', ',', '.', '← →', '↑ ↓'])}</span></div></div>`;
   }
   if (V.cover === 'sources') {
     const T = t('Πηγές', 'Sources'), one = (k, name, text) => `<div class="src"><div><b>${name}</b><button class="switch" role="switch" data-a="tog" data-v="${k}" aria-checked="${P[k]}" aria-label="${name}"></button></div><p class="sub">${text}</p></div>`;
@@ -287,6 +291,6 @@ function noVid() {
   if (V.conn === 'reload') return `<div class="empty"><h3>${t('Φόρτωσε ξανά τη σελίδα', 'Reload the page')}</h3><p>${t('Αυτή η καρτέλα άνοιξε πριν από την επέκταση.', 'This tab was open before the extension.')}</p><button class="btn primary" data-a="reloadtab">${icon('refresh-cw', 18)}${t('Φόρτωσέ τη', 'Reload')}</button></div>`;
   const text = V.rows?.length ? t('Διάλεξε βίντεο στο YouTube ή συνέχισε από εκεί που έμεινες.', 'Pick a video on YouTube or carry on where you left off.') : t('Διάλεξε ένα βίντεο στο YouTube.', 'Pick a video on YouTube.');
   const head = `<div class="empty" style="padding:${SIDE ? 8 : 12}px 16px 4px;gap:4px"><h3>${t('Άνοιξε ένα τραγούδι', 'Open a song')}</h3><p>${text}</p></div>`;
-  return head + (SIDE ? `<div class="vb" data-k="nv${V.htab}${V.openList}">${historyView()}</div>` : `<div class="vb" style="padding-bottom:12px;min-height:0">${(V.rows ?? []).slice(0, 4).map(hrow).join('')}</div>`);
+  return head + (SIDE ? `<div class="vb" data-k="nv${V.htab}${V.openList}">${historyView()}</div>` : `<div class="vb" style="padding-bottom:12px;min-height:0">${(V.rows ?? []).slice(0, 4).map((r) => hrow(r)).join('')}</div>`);
 }
 const shortNote = () => `<div class="empty"><h3>${t('Αυτό είναι Short', 'This is a Short')}</h3><p>${t('Άνοιξέ το ως κανονικό βίντεο για να το μελετήσεις.', 'Open it as a normal video to practise with it.')}</p><button class="btn primary" data-a="open" data-v="${D.video.id}">${t('Άνοιγμα ως βίντεο', 'Open as a video')}</button></div>`;
