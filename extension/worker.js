@@ -57,14 +57,26 @@ const rowOut = (r, songs) => ({ videoId: r.videoId, title: r.title ?? '', channe
 let turn = Promise.resolve();
 const changeQueue = (change) => (turn = turn.catch(() => {}).then(async () => { const { queue = [] } = await chrome.storage.local.get('queue'), now = change(queue); if (JSON.stringify(now) !== JSON.stringify(queue)) await chrome.storage.local.set({ queue: now }); return now; }));
 
+/** With «the same for all» on, the sound of every video is this one. In order: the next video may load while the last one is still being saved. */
+let sharing = Promise.resolve();
+const inOrder = (work) => (sharing = sharing.catch(() => {}).then(work));
+
 const DO = {
-  async load({ videoId }) { if (!(await getPrefs()).remember) return null; const [row, p] = [await get('videos', videoId), await get('peaks', videoId)]; return row ? { ...row, peaks: p?.data } : null; },
-  async save({ videoId, patch: p }) {
-    if (!(await getPrefs()).remember) return false;
+  /** → { row, shared }: what is kept about the video, and the sound of all of them when that is on. */
+  load: ({ videoId }) => inOrder(async () => {
+    const prefs = await getPrefs(); if (!prefs.remember) return null;
+    const [row, p] = [await get('videos', videoId), await get('peaks', videoId)], { shared } = await chrome.storage.local.get('shared');
+    return { row: row ? { ...row, peaks: p?.data } : null, shared: prefs.same && shared ? SX.soundPart(shared) : null };
+  }),
+  save: (m) => inOrder(() => DO.keep(m)),
+  async keep({ videoId, patch: p }) {
+    const { remember, same } = await getPrefs(); if (!remember) return false;
+    if (same && p.practice) await chrome.storage.local.set({ shared: SX.soundPart(p.practice) });
     if (typeof p.peaks === 'string') return tx(['peaks', 'videos'], 'readwrite', async (s, v) => { if (await wait(v.get(videoId))) await wait(s.put({ videoId, data: p.peaks.slice(0, 400000) })); return true; });
     return tx('videos', 'readwrite', async (s) => {
       const now = Date.now(), row = (await wait(s.get(videoId))) ?? { videoId };
-      if (p.practice) row.practice = { ...SX.defaults(), ...row.practice, ...SX.cleanPractice(p.practice) };
+      if (p.practice) row.practice = { ...SX.defaults(), ...row.practice, ...SX.cleanPractice(p.practice), ...(same ? SX.soundPart({ ...SX.defaults(), ...row.practice }) : {}) };   // its own sound waits, untouched
+      if (p.beat === null || SX.cleanBeat(p.beat)) row.beat = SX.cleanBeat(p.beat);
       if (Array.isArray(p.marks)) row.marks = p.marks.slice(0, 500).map(SX.cleanMark).filter(Boolean);
       if (p.lineTimes && typeof p.lineTimes === 'object') row.lineTimes = Object.fromEntries(Object.entries(p.lineTimes).filter(([k, v]) => /^\d{1,4}$/.test(k) && SX.num(v) != null));
       if (typeof p.saved === 'boolean') row.saved = p.saved;
@@ -170,7 +182,8 @@ const DO = {
   queue: (m) => changeQueue((q) => SX.editQueue(q, m)),
   /** The next video, taken off the queue. */
   async next() { let id = null; await changeQueue((q) => { id = q[0]?.videoId ?? null; return q.slice(1); }); return id; },
-  prefs: ({ patch }) => (patch ? setPrefs(patch) : getPrefs()),
+  /** `shared`: the sound to start «the same for all» from. */
+  prefs: ({ patch, shared }) => (patch ? inOrder(async () => { if (patch.same && shared) await chrome.storage.local.set({ shared: SX.soundPart(shared) }); return setPrefs(patch); }) : getPrefs()),
   badge({ text }, tabId) { if (tabId) { chrome.action.setBadgeText({ tabId, text }); chrome.action.setBadgeBackgroundColor({ tabId, color: '#17734a' }); chrome.action.setBadgeTextColor?.({ tabId, color: '#ffffff' }); } return true; }
 };
 const FROM_PAGE = new Set(['next', 'load', 'save', 'played', 'match', 'song', 'prefs', 'badge']);

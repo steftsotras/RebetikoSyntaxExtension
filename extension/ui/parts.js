@@ -8,7 +8,7 @@ const worker = (m) => chrome.runtime.sendMessage(m).catch(() => null);
 /* ---------- state ---------- */
 /** D: what the deck says. V: what only this view knows. P: preferences. */
 let D = null, P = { ...SX.PREFS }, peaks = null, heardCount = 0, topPeak = 1, LY = [], ROWS = [], CH = [], EL = true;
-const V = { conn: 'wait', tab: null, view: 'practise', hist: false, menu: null, cover: null, toast: null, edit: false, timing: false, follow: true, hq: '', lq: '', busy: false, found: null, queue: [], hs: null, fs: null, fq: '', fr: null, ferr: null, htab: 'recent', openList: null, rows: null, lists: null, listSongs: null, sure: false };
+const V = { learn: null, midi: null, conn: 'wait', tab: null, view: 'practise', hist: false, menu: null, cover: null, toast: null, edit: false, timing: false, follow: true, hq: '', lq: '', busy: false, found: null, queue: [], hs: null, fs: null, fq: '', fr: null, ferr: null, htab: 'recent', openList: null, rows: null, lists: null, listSongs: null, sure: false };
 
 /** Setting a time for each line by hand. Off for now: the lyrics stay still. */
 const TIMING = false;
@@ -43,6 +43,7 @@ const secAt = (x) => SX.markAt(D.marks, x), markEnd = (i) => SX.markEnd(D.marks,
 const inLoop = (i) => SX.inLoop(D.marks, i, dur(), loopOn());
 /* the three values as the tiles show them: lowest, highest, as recorded */
 const RNG = { key: [-11, 11, 0], speed: [25, 200, 100], tune: [415, 465, 440] };
+const fitKey = () => { const r = SX.keyRange(P, pr().transpose); RNG.key = [-r, r, 0]; return r; };
 const val = (k) => (k === 'key' ? (pr().tapeSpeed ? 12 * Math.log2(pr().speed) : pr().transpose) : k === 'speed' ? Math.round(pr().speed * 100) : Math.round(SX.centsToHz(pr().pitchCents)));
 const toPatch = (k, v) => (k === 'key' ? { transpose: v } : k === 'speed' ? { speed: v / 100 } : { pitchCents: SX.hzToCents(v) });
 
@@ -79,6 +80,7 @@ function note() {
 
 /* ---------- practise ---------- */
 function tiles(mini) {
+  fitKey();
   const N = { key: t('Τόνος', 'Key'), speed: t('Ταχύτητα', 'Speed'), tune: t('Κούρδισμα', 'Tuning') };
   const W = { key: [t('Ημιτόνιο κάτω', 'Semitone down'), t('Ημιτόνιο πάνω', 'Semitone up')], speed: [t('Πιο αργά', 'Slower'), t('Πιο γρήγορα', 'Faster')], tune: [t('1 Hz κάτω', '1 Hz down'), t('1 Hz πάνω', '1 Hz up')] };
   const tile = (k) => `<div class="tile" data-tile="${k}" role="group" aria-label="${N[k]}"><span class="lab">${N[k]}</span><button class="val" data-a="reset1" data-v="${k}"></button><span class="sv"></span><input type="range" min="${RNG[k][0]}" max="${RNG[k][1]}" step="1" data-in="${k}" aria-label="${N[k]}"><div class="pm"><button data-a="step" data-v="${k},-1" aria-label="${W[k][0]}">${icon('minus', 18)}</button><button data-a="step" data-v="${k},1" aria-label="${W[k][1]}">${icon('plus', 18)}</button></div></div>`;
@@ -98,17 +100,24 @@ function secs() {
 }
 const sw = (k, on, label, sub = '') => `<div class="line"><span class="g">${label}${sub ? `<span class="sub">${sub}</span>` : ''}</span><button class="switch" role="switch" data-a="tog" data-v="${k}" aria-checked="${on}" aria-label="${label}"></button></div>`;
 const stp = (k, v) => `<div class="stepper">${ib('train', 'minus', t('Λιγότερο', 'Less'), { v: k + ',-1', size: 16 })}<span class="val num" style="line-height:36px">${v}</span>${ib('train', 'plus', t('Περισσότερο', 'More'), { v: k + ',1', size: 16 })}</div>`;
+/** The beat, tapped along: what the loop's ends and new markers land on. */
+function beatRow() {
+  const b = D.beat, dis = off() ? 'disabled' : '';
+  const sub = b ? dec(b.bpm.toFixed(1)) + ' bpm · ' + (P.snap ? t('τα σημεία πέφτουν πάνω στον χτύπο', 'points land on the beat') : t('το κούμπωμα είναι κλειστό', 'snapping is off')) : t('Χτύπα μαζί με τη μουσική, 4 φορές ή περισσότερες', 'Tap along with the music, 4 times or more');
+  return `<div class="line"><span class="g">${t('Ρυθμός', 'Beat')}<span class="sub" id="beat">${sub}</span></span>${b ? ib('nobeat', 'x', t('Ξέχνα τον ρυθμό', 'Forget the beat'), { size: 18 }) : ''}<button class="btn" data-a="tap" ${dis}>${t('Χτύπα', 'Tap')}</button></div>`;
+}
 function practise() {
   const l = L(), T = pr().trainer, nx = l?.on ? D.marks.findIndex((m) => Math.abs(m.t - l.b) < 0.06) : -1;
   const wave = `<div class="wave" id="wave"><canvas aria-hidden="true"></canvas><div class="z"><button data-a="zoom" data-v="-1" aria-label="${t('Σμίκρυνση', 'Zoom out')}">${icon('zoom-out', 16)}</button><button data-a="zoom" data-v="1" aria-label="${t('Μεγέθυνση', 'Zoom in')}">${icon('zoom-in', 16)}</button></div></div>`;
-  if (!l || V.edit || off() || isLive()) return wave + loopHead() + secs();
-  const edge = (k) => `<div role="group" aria-label="${k === 'a' ? t('Αρχή', 'Start') : t('Τέλος', 'End')}"><b>${k.toUpperCase()}</b><button data-a="nudge" data-v="${k},-1" aria-label="${t('0,1″ πριν', '0.1 s earlier')}">${icon('minus', 16)}</button><button class="v" data-a="snap" data-v="${k}" title="${t('Στο κοντινότερο σημάδι', 'Snap to the nearest marker')}">${mt(l[k])}</button><button data-a="nudge" data-v="${k},1" aria-label="${t('0,1″ μετά', '0.1 s later')}">${icon('plus', 16)}</button></div>`;
+  if (V.edit || off() || isLive()) return wave + loopHead() + secs();
+  if (!l) return wave + loopHead() + secs() + beatRow();
+  const edge = (k) => `<div role="group" aria-label="${k === 'a' ? t('Αρχή', 'Start') : t('Τέλος', 'End')}"><b>${k.toUpperCase()}</b><button data-a="nudge" data-v="${k},-1" aria-label="${t('0,1″ πριν', '0.1 s earlier')}">${icon('minus', 16)}</button><button class="v" data-a="snap" data-v="${k}" title="${t('Στο κοντινότερο σημάδι ή χτύπο', 'Snap to the nearest marker or beat')}">${mt(l[k])}</button><button data-a="nudge" data-v="${k},1" aria-label="${t('0,1″ μετά', '0.1 s later')}">${icon('plus', 16)}</button></div>`;
   const row = (label, s) => `<div class="line" style="padding-top:0"><span class="g sub">${label}</span>${s}</div>`;
   return wave + loopHead() + secs() + `<div class="ab">${edge('a')}${edge('b')}</div>`
     + (nx > 0 ? `<div style="padding:0 16px 8px"><button class="btn" data-a="addnext" data-v="${nx}">${icon('plus', 16)}${t('Μαζί και', 'Add')} ${esc(D.marks[nx].label)}</button></div>` : '')
     + sw('ramp', T.enabled, t('Ανέβαινε σιγά σιγά', 'Speed up gradually'), T.enabled ? '' : t('Λίγο πιο γρήγορα σε κάθε γύρο', 'A little faster on every pass'))
     + (T.enabled ? row(t('Σε κάθε γύρο', 'Each pass'), stp('step', '+' + Math.round(T.step * 100) + '%')) + row(t('Μέχρι', 'Up to'), stp('target', Math.round(T.target * 100) + '%')) : '')
-    + sw('count', pr().countIn, t('Μέτρημα πριν από κάθε γύρο', 'Count-in before each pass'));
+    + sw('count', pr().countIn, t('Μέτρημα πριν από κάθε γύρο', 'Count-in before each pass')) + beatRow();
 }
 
 /* ---------- lyrics ---------- */
@@ -236,7 +245,7 @@ function dock() {
   const band = l ? `<i class="lp" style="left:${p(l.a)}%;width:${p(l.b) - p(l.a)}%;${l.on ? '' : 'opacity:.4'}"></i>` : '', grips = l?.on ? `<i class="hdl" data-h="a" style="left:${p(l.a)}%"></i><i class="hdl" data-h="b" style="left:${p(l.b)}%"></i>` : '';
   const abLabel = cap ? t('Τέλος επανάληψης εδώ', 'End the loop here') : l?.on ? t('Σταμάτα την επανάληψη', 'Stop looping') : t('Αρχή επανάληψης εδώ', 'Start a loop here');
   return `<div class="dock"><div class="tl">${marks}<div class="bar" data-seek="tl" role="slider" tabindex="${dis ? -1 : 0}" aria-label="${t('Θέση στο τραγούδι', 'Position')}" aria-valuemin="0" aria-valuemax="${Math.round(T)}">${parts}${band}<i class="ph"></i>${grips}</div></div>
-  <div class="tp"><div class="tm"><span id="tm"></span><small>${isLive() ? t('Ζωντανά', 'Live') : dur() ? mmss(dur()) : '–'}</small></div><div class="c">${ib('start', 'skip-back', l?.on ? t('Στην αρχή της επανάληψης', 'Start of the loop') : t('Στην αρχή', 'To the start'), { dis })}${ib('by', 'rewind', t('5 δευτερόλεπτα πίσω', 'Back 5 seconds'), { v: -5, dis })}<button class="playbtn" data-a="play" id="pb" ${off() ? 'disabled' : ''}></button>${ib('by', 'fast-forward', t('5 δευτερόλεπτα μπροστά', 'Forward 5 seconds'), { v: 5, dis })}</div><button class="btn num ${l?.on || cap ? 'on' : ''}" data-a="ab" ${dis} aria-label="${abLabel}" title="${cap ? t('Πάτα ξανά στο τέλος', 'Press again at the end') : 'A–B'}">${cap ? 'A–…' : 'A–B'}</button></div></div>`;
+  <div class="tp"><div class="tm"><span id="tm"></span><small>${isLive() ? t('Ζωντανά', 'Live') : dur() ? mmss(dur()) : '–'}</small></div><div class="c">${ib('start', 'skip-back', l?.on ? t('Στην αρχή της επανάληψης', 'Start of the loop') : t('Στην αρχή', 'To the start'), { dis })}${ib('by', 'rewind', t(`${P.seekStep}″ πίσω`, `Back ${P.seekStep} s`), { v: -P.seekStep, dis })}<button class="playbtn" data-a="play" id="pb" ${off() ? 'disabled' : ''}></button>${ib('by', 'fast-forward', t(`${P.seekStep}″ μπροστά`, `Forward ${P.seekStep} s`), { v: P.seekStep, dis })}</div><button class="btn num ${l?.on || cap ? 'on' : ''}" data-a="ab" ${dis} aria-label="${abLabel}" title="${cap ? t('Πάτα ξανά στο τέλος', 'Press again at the end') : 'A–B'}">${cap ? 'A–…' : 'A–B'}</button></div></div>`;
 }
 
 /* ---------- menu, covers, empty states ---------- */
@@ -244,7 +253,7 @@ const mi = (a, ic, label, { v = '', on } = {}) => `<button role="menuitem${on ==
 function menu() {
   if (V.menu !== 'more') return '';
   const v = !noVideo() && P.started && !isShort();
-  return `<div class="menu pop" style="top:46px" role="menu">${v && D.song ? mi('cover', 'link', t('Δεν είναι αυτό το τραγούδι', 'Not this song'), { v: 'link' }) : ''}${v ? mi('toSite', 'plus', t('Βάλ’ το στο RebetikoSyntax', 'Add to RebetikoSyntax')) : ''}${v ? mi('resetall', 'rotate-ccw', t('Όλα όπως στον δίσκο', 'Reset everything')) + '<hr>' : ''}${mi('tog', 'history', t('Θυμήσου κάθε τραγούδι', 'Remember each song'), { v: 'remember', on: P.remember })}${mi('tog', 'youtube', t('Κουμπί στη σελίδα του YouTube', 'Button on the YouTube page'), { v: 'pageButton', on: P.pageButton })}${SIDE ? mi('import', 'upload', t('Φέρε τραγούδια από αρχείο', 'Import songs from a file')) : ''}${mi('cover', 'search', t('Πηγές', 'Sources'), { v: 'sources' })}${mi('cover', 'keyboard', t('Συντομεύσεις', 'Shortcuts'), { v: 'keys' })}${mi('lang', 'type', t('English', 'Ελληνικά'))}</div>`;
+  return `<div class="menu pop" style="top:46px" role="menu">${v && D.song ? mi('cover', 'link', t('Δεν είναι αυτό το τραγούδι', 'Not this song'), { v: 'link' }) : ''}${v ? mi('toSite', 'plus', t('Βάλ’ το στο RebetikoSyntax', 'Add to RebetikoSyntax')) : ''}${v ? mi('resetall', 'rotate-ccw', t('Όλα όπως στον δίσκο', 'Reset everything')) + '<hr>' : ''}${mi('cover', 'sliders-horizontal', t('Ρυθμίσεις', 'Settings'), { v: 'settings' })}${SIDE ? mi('import', 'upload', t('Φέρε τραγούδια από αρχείο', 'Import songs from a file')) : ''}${mi('cover', 'search', t('Πηγές', 'Sources'), { v: 'sources' })}${mi('cover', 'keyboard', t('Συντομεύσεις', 'Shortcuts'), { v: 'keys' })}${mi('lang', 'type', t('English', 'Ελληνικά'))}</div>`;
 }
 const linkRows = () => {
   const r = V.found?.songs ?? [];
@@ -263,9 +272,35 @@ function finderRows() {
 const coverHead = (T) => `<header>${ib('cover', 'arrow-left', t('Πίσω', 'Back'))}<h3>${T}</h3></header>`;
 function cover() {
   if (V.cover === 'keys') {
-    const T = t('Συντομεύσεις', 'Shortcuts'), K = (k) => k.map((x) => `<kbd>${x}</kbd>`).join('');
-    const R = [[t('Τόνος κάτω, πάνω', 'Key down, up'), ['↓', '↑']], [t('Πιο αργά, πιο γρήγορα', 'Slower, faster'), ['−', '=']], [t('Κούρδισμα κάτω, πάνω', 'Tuning down, up'), ['[', ']']], [t('Επανάληψη ενός μέρους', 'Loop a section'), ['1', '…', '9']], [t('Επανάληψη ναι, όχι', 'Loop on, off'), ['L']], [t('Αρχή και μετά τέλος, A–B', 'Start, then end, A–B'), ['A']], [t('Πίσω στην αρχή της επανάληψης', 'Back to the start of the loop'), ['R']], [t('Σημάδι εδώ', 'Marker here'), ['M']], [t('Το επόμενο στην ουρά', 'Next in the queue'), ['N']], [t('Όλα όπως στον δίσκο', 'Reset everything'), ['0']], [t('Άνοιγμα, κλείσιμο', 'Open, close'), ['S']]];
-    return `<div class="cover" role="dialog" aria-label="${T}">${coverHead(T)}<p class="sub" style="padding:0 16px">${t(`Σε αυτό το παράθυρο δουλεύουν και μόνα τους. Στη σελίδα του YouTube, μαζί με το ${MOD}.`, `In this window they also work on their own. On the YouTube page, hold ${MOD}.`)}</p><div class="keys"><h4>${t('Μόνο εδώ', 'Only here')}</h4><span>${t('Αναπαραγωγή, παύση', 'Play, pause')}</span><span>${K([t('κενό', 'space')])}</span><span>${t('5 δευτερόλεπτα πίσω, μπροστά', 'Back, forward 5 seconds')}</span><span>${K(['←', '→'])}</span><h4>${t(`Εδώ, ή παντού με ${MOD} +`, `Here, or anywhere with ${MOD} +`)}</h4>${R.map(([l, k]) => `<span>${l}</span><span>${K(k)}</span>`).join('')}<h4>${t('Μένουν στο YouTube', 'Left to YouTube')}</h4><span style="grid-column:1/-1;flex-wrap:wrap">${K([t('κενό', 'space'), 'K', 'J', 'L', 'M', 'F', 'C', 'T', 'I', '0–9', ',', '.', '← →', '↑ ↓'])}</span></div></div>`;
+    const T = t('Συντομεύσεις', 'Shortcuts'), K = (k) => k.map((x) => `<kbd>${x}</kbd>`).join(''), out = t('Βγάλ’ το', 'Remove');
+    const row = (c) => {
+      const keys = SX.keysOf(P.keys, c.id).map((k) => `<button class="kb" data-a="unbind" data-v="${c.id},${k}" title="${out}" aria-label="${out}: ${esc(SX.keyName(k))}"><kbd>${esc(SX.keyName(k))}</kbd></button>`).join('');
+      const midi = Object.entries(P.midi).filter(([, id]) => id === c.id).map(([k]) => `<button class="kb" data-a="unmidi" data-v="${k}" title="${out}" aria-label="${out}: ${SX.midiName(k)}"><kbd class="md">${SX.midiName(k)}</kbd></button>`).join('');
+      const on = V.learn === c.id;
+      return `<span>${t(c.el, c.en)}</span><span class="ks">${keys}${midi}${on ? `<button class="btn on" data-a="learn" data-v="">${t('Πάτα…', 'Press…')}</button>` : ib('learn', 'plus', t('Νέο πλήκτρο', 'New key') + ': ' + t(c.el, c.en), { v: c.id, size: 16 })}</span>`;
+    };
+    const own = Object.keys(P.keys).length || Object.keys(P.midi).length;
+    return `<div class="cover" role="dialog" aria-label="${T}">${coverHead(T)}${sw('keysOn', P.keysOn, t('Ανοιχτές', 'On'), t(`Σε αυτό το παράθυρο δουλεύουν και μόνα τους. Στη σελίδα του YouTube, μαζί με το ${MOD}.`, `In this window they also work on their own. On the YouTube page, hold ${MOD}.`))}
+    <p class="sub" style="padding:4px 16px 0">${t('Πάτα το + και μετά το πλήκτρο που θέλεις', 'Press + and then the key you want')}${P.midiOn && SIDE ? t(', ή κάτι στη συσκευή MIDI', ', or something on your MIDI device') : ''}. ${t('Πάτα ένα πλήκτρο της λίστας για να το βγάλεις.', 'Press a key in the list to remove it.')}</p>
+    <div class="keys">${SX.COMMANDS.map(row).join('')}<h4>${t('Σταθερά', 'Fixed')}</h4><span>${t('Άνοιγμα, κλείσιμο', 'Open, close')}</span><span>${K([MOD, 'S'])}</span><span>${t('Αναπαραγωγή, παύση, μόνο εδώ', 'Play, pause, only here')}</span><span>${K([t('κενό', 'space')])}</span><span>${t(`${P.seekStep}″ πίσω, μπροστά, μόνο εδώ`, `Back, forward ${P.seekStep} s, only here`)}</span><span>${K(['←', '→'])}</span></div>
+    ${own ? `<div style="padding:0 16px 16px"><button class="btn" data-a="keysback">${icon('rotate-ccw', 16)}${t('Τα αρχικά πλήκτρα', 'Original keys')}</button></div>` : ''}</div>`;
+  }
+  if (V.cover === 'settings') {
+    const T = t('Ρυθμίσεις', 'Settings'), keep = !P.remember ? 'none' : P.same ? 'all' : 'each';
+    const pick = (a, label, sub, now, list) => `<div class="opt" role="group" aria-label="${label}"><b>${label}</b><div class="chips">${list.map(([v, n]) => `<button class="chip" data-a="${a}" data-v="${v}" aria-pressed="${v === now}">${n}</button>`).join('')}</div>${sub ? `<p class="sub">${sub}</p>` : ''}</div>`;
+    const keepSub = { each: t('Κάθε βίντεο κρατάει τον δικό του τόνο, ταχύτητα, σημάδια και επανάληψη.', 'Each video keeps its own key, speed, markers and loop.'), all: t('Τόνος, ταχύτητα και ήχος ίδια σε όλα τα βίντεο. Σημάδια και επανάληψη μένουν στο καθένα.', 'The same key, speed and sound on every video. Markers and loops stay with each one.'), none: t('Τίποτα δεν κρατιέται, και ό,τι είχε κρατηθεί περιμένει.', 'Nothing is kept, and what was kept before waits.') }[keep];
+    const midi = !P.midiOn ? t('Πεντάλ, πλήκτρα ή κουμπιά για τις ίδιες εντολές', 'Pedals, keys or buttons for the same commands') : !SIDE ? t('Ακούει όσο είναι ανοιχτή η πλαϊνή στήλη', 'Listens while the side panel is open') : V.midi === null ? t('Ο Chrome δεν το επιτρέπει ακόμη', 'Chrome does not allow it yet') : V.midi.length ? esc(V.midi.join(', ')) : t('Δεν βρέθηκε συσκευή', 'No device found');
+    return `<div class="cover" role="dialog" aria-label="${T}">${coverHead(T)}<div class="set">
+    ${pick('keep', t('Θυμήσου τις αλλαγές', 'Remember changes'), keepSub, keep, [['each', t('Ανά βίντεο', 'Per video')], ['all', t('Ίδιες για όλα', 'Same for all')], ['none', t('Όχι', 'No')]])}
+    ${sw('wide', P.wide, t('Τόνος έως ±36', 'Key up to ±36'), t('Τρεις οκτάβες αντί για 11 ημιτόνια', 'Three octaves instead of 11 semitones'))}
+    ${sw('lowLatency', P.lowLatency, t('Μικρή καθυστέρηση', 'Low latency'), t('Ο ήχος λίγο πιο κοντά στην εικόνα. Περιμένει όταν αλλάζεις τη χροιά ή πας πάνω από μια οκτάβα κάτω.', 'Sound a little closer to the picture. It waits while the formant is changed, or the key is more than an octave down.'))}
+    ${sw('snap', P.snap, t('Κούμπωμα στον ρυθμό', 'Snap to the beat'), t('Αφού χτυπήσεις τον ρυθμό στην Εξάσκηση. Με Alt σέρνεις ελεύθερα.', 'Once you have tapped the beat under Practise. Hold Alt to drag freely.'))}
+    ${pick('seekStep', t('Βήμα μπροστά και πίσω', 'Forward and back step'), '', P.seekStep, SX.SEEK_STEPS.map((n) => [n, n + '″']))}
+    ${pick('scrubMs', t('Άκουσμα ενώ σέρνεις', 'Listen while dragging'), t('Σε παύση, παίζει λίγο από εκεί που σταματάς.', 'While paused, plays a little from where you stop.'), P.scrubMs, SX.SCRUB_MS.map((n) => [n, n ? dec((n / 1000).toFixed(2).replace(/0$/, '')) + '″' : t('Όχι', 'Off')]))}
+    ${sw('wheel', P.wheel, t('Ροδέλα του ποντικιού', 'Mouse wheel'), t('Πάνω σε τόνο, ταχύτητα ή κούρδισμα', 'Over key, speed or tuning'))}
+    ${sw('pageButton', P.pageButton, t('Κουμπί στη σελίδα του YouTube', 'Button on the YouTube page'))}
+    ${sw('midiOn', P.midiOn, 'MIDI', midi)}
+    <div class="line"><span class="g">${t('Συντομεύσεις', 'Shortcuts')}</span><button class="btn" data-a="cover" data-v="keys">${icon('keyboard', 16)}${t('Άλλαξέ τες', 'Change them')}</button></div></div></div>`;
   }
   if (V.cover === 'sources') {
     const T = t('Πηγές', 'Sources'), one = (k, name, text) => `<div class="src"><div><b>${name}</b><button class="switch" role="switch" data-a="tog" data-v="${k}" aria-checked="${P[k]}" aria-label="${name}"></button></div><p class="sub">${text}</p></div>`;

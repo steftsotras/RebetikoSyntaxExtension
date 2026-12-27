@@ -3,10 +3,10 @@
 (() => {
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  const r1 = (v) => Math.round(v * 10) / 10;
+  const r2 = (v) => Math.round(v * 100) / 100;
 
   /* ---------- practice state: the app's field names and limits, plus three local ones ---------- */
-  const LIMITS = { speed: [0.25, 2], transpose: [-11, 11], pitchCents: [-100, 100], formant: [-12, 12], reducer: [0, 1], volume: [0, 1] };
+  const LIMITS = { speed: [0.25, 2], transpose: [-36, 36], pitchCents: [-100, 100], formant: [-12, 12], reducer: [0, 1], volume: [0, 1] };
   const DEFAULTS = Object.freeze({
     transpose: 0, speed: 1, pitchCents: 0, loopA: null, loopB: null, loopEnabled: false,
     trainer: Object.freeze({ enabled: false, step: 0.05, every: 1, target: 1 }),
@@ -43,6 +43,12 @@
     if (original) return { semitones: 0, formant: 0, reducer: 0, low: 0, mid: 0, high: 0 };
     return { semitones: (p.tapeSpeed ? 0 : p.transpose) + p.pitchCents / 100, formant: p.formant, reducer: p.reducer, low: p.eq.low, mid: p.eq.mid, high: p.eq.high };
   }
+  /** How far the key goes: ±11, or ±36 when you asked for it. A song kept further out than 11 stays there. */
+  const keyRange = (prefs, transpose = 0) => (prefs?.wide || Math.abs(transpose) > 11 ? 36 : 11);
+  /** The part of the practice state that is about sound: what «the same for all» shares. Loops stay with their video. */
+  const SOUND = ['transpose', 'speed', 'pitchCents', 'formant', 'reducer', 'eq', 'tapeSpeed'];
+  const soundPart = (p) => { const c = cleanPractice(p); return Object.fromEntries(SOUND.filter((k) => k in c).map((k) => [k, c[k]])); };
+
   /** Semitones you actually hear, for chords and the badge: never a value that is still waiting. */
   function heardSemis(p, { original = false, soundOn = true } = {}) {
     if (original) return 0;
@@ -81,7 +87,7 @@
   const inLoop = (marks, i, duration, loop) => !!loop && marks[i].t >= loop.a - 0.05 && Math.min(markEnd(marks, i, duration), duration - 0.15) <= loop.b + 0.05;
   /** null when there is a marker there already. The first marker also gets one at 0, so that it splits the song. */
   function addMark(marks, t, { label, first, id }) {
-    t = r1(Math.max(0, t));
+    t = r2(Math.max(0, t));
     if (marks.some((m) => Math.abs(m.t - t) < 0.5)) return null;
     const out = [...marks];
     if (!marks.length && t > 1) out.push({ id: id(), t: 0, label: first });
@@ -90,8 +96,24 @@
   }
   function cleanMark(m) {
     if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !m.id || m.id.length > 64 || num(m.t) == null) return null;
-    return { id: m.id, t: r1(Math.max(0, m.t)), label: String(m.label ?? '').trim().slice(0, 60) };
+    return { id: m.id, t: r2(Math.max(0, m.t)), label: String(m.label ?? '').trim().slice(0, 60) };
   }
+
+  /* ---------- the beat you tapped: { bpm, first }, in the video's own time ---------- */
+  const cleanBeat = (b) => (num(b?.bpm) >= 20 && b.bpm <= 400 && num(b.first) != null ? { bpm: b.bpm, first: b.first } : null);
+  /** Tempo and phase from taps. A missed tap counts as the beats it skipped, a double one is ignored. Needs four. */
+  function fitTaps(taps) {
+    const t = [...taps].sort((a, b) => a - b), gaps = t.slice(1).map((v, i) => v - t[i]).filter((d) => d > 0.15).sort((a, b) => a - b);
+    if (gaps.length < 3) return null;
+    const mid = gaps[gaps.length >> 1], n = [0], at = [t[0]];
+    for (const v of t.slice(1)) { const s = Math.round((v - at.at(-1)) / mid); if (s > 0) { n.push(n.at(-1) + s); at.push(v); } }
+    if (at.length < 4) return null;
+    const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length, mx = mean(n), my = mean(at);
+    const len = n.reduce((s, x, i) => s + (x - mx) * (at[i] - my), 0) / n.reduce((s, x) => s + (x - mx) ** 2, 0);
+    return cleanBeat({ bpm: r2(60 / len), first: Math.round((my - len * mx) * 1000) / 1000 });
+  }
+  /** The beat nearest to `t`, or `t` when there is none. */
+  const snapBeat = (beat, t) => { if (!beat) return t; const len = 60 / beat.bpm, at = beat.first + Math.round((t - beat.first) / len) * len; return at < 0 ? at + len : at; };
 
   /* ---------- keys and chords ---------- */
   const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -243,7 +265,7 @@
     patch: (m) => m.practice && typeof m.practice === 'object', step: (m) => ['key', 'speed', 'tune'].includes(m.k) && num(m.d) != null, sec: (m) => Number.isInteger(m.i) && m.i >= 0, toggle: () => true, start: () => true,
     seek: (m) => num(m.s) != null, by: (m) => num(m.s) != null, ab: () => true, loop: () => true, mark: () => true, reset: () => true,
     setLoop: (m) => m.a === null || (num(m.a) != null && num(m.b) != null), marks: (m) => Array.isArray(m.marks) && m.marks.length <= 500,
-    original: (m) => typeof m.on === 'boolean', volume: (m) => num(m.v) != null, open: (m) => isId(m.videoId), reload: () => true, rematch: () => true, next: () => true,
+    original: (m) => m.on === undefined || typeof m.on === 'boolean', scrub: (m) => num(m.s) != null, tap: () => true, beat: (m) => m.beat === null || !!cleanBeat(m.beat), volume: (m) => num(m.v) != null, open: (m) => isId(m.videoId), reload: () => true, rematch: () => true, next: () => true,
     saved: (m) => typeof m.on === 'boolean', link: (m) => m.songId === null || isSongId(m.songId), lineTime: (m) => Number.isInteger(m.i) && m.i >= 0 && m.i < 5000 && (m.at === null || m.at === undefined || num(m.at) != null)
   };
   const WORKER = {
@@ -257,34 +279,80 @@
   };
   const check = (table, m) => !!m && typeof m === 'object' && Object.prototype.hasOwnProperty.call(table, m.t) && !!table[m.t](m);
 
-  /* ---------- Alt + key, by physical key so a Greek layout works ---------- */
-  const KEYS = { ArrowUp: ['step', 'key', 1], ArrowDown: ['step', 'key', -1], Equal: ['step', 'speed', 1], NumpadAdd: ['step', 'speed', 1], Minus: ['step', 'speed', -1], NumpadSubtract: ['step', 'speed', -1], BracketRight: ['step', 'tune', 1], BracketLeft: ['step', 'tune', -1], KeyL: ['loop'], KeyA: ['ab'], KeyR: ['start'], KeyM: ['mark'], KeyS: ['panel'], KeyN: ['next'] };
-  /** A keyboard event → a deck command, or null. AltGr (Ctrl+Alt) is left alone. */
-  function keyCommand(e) {
-    if (!e.altKey || e.ctrlKey || e.metaKey) return null;
-    const d = e.code?.match(/^(?:Digit|Numpad)(\d)$/);
-    if (d) return d[1] === '0' ? { t: 'reset' } : { t: 'sec', i: d[1] - 1 };
-    const k = KEYS[e.code]; if (!k) return null;
-    return k[0] === 'step' ? { t: 'step', k: k[1], d: k[2], fine: !!e.shiftKey } : { t: k[0] };
+  /* ---------- what keys and MIDI can do. One key each, by its place, so a Greek layout works:
+     alone in the extension's window, with Alt on the YouTube page ---------- */
+  const COMMANDS = Object.freeze([
+    ['keyDown', 'Τόνος κάτω', 'Key down', ['ArrowDown'], { t: 'step', k: 'key', d: -1 }], ['keyUp', 'Τόνος πάνω', 'Key up', ['ArrowUp'], { t: 'step', k: 'key', d: 1 }],
+    ['slower', 'Πιο αργά', 'Slower', ['Minus', 'NumpadSubtract'], { t: 'step', k: 'speed', d: -1 }], ['faster', 'Πιο γρήγορα', 'Faster', ['Equal', 'NumpadAdd'], { t: 'step', k: 'speed', d: 1 }],
+    ['tuneDown', 'Κούρδισμα κάτω', 'Tuning down', ['BracketLeft'], { t: 'step', k: 'tune', d: -1 }], ['tuneUp', 'Κούρδισμα πάνω', 'Tuning up', ['BracketRight'], { t: 'step', k: 'tune', d: 1 }],
+    ['ab', 'Αρχή και μετά τέλος, A–B', 'Start, then end, A–B', ['KeyA'], { t: 'ab' }], ['loop', 'Επανάληψη ναι, όχι', 'Loop on, off', ['KeyL'], { t: 'loop' }],
+    ['start', 'Πίσω στην αρχή της επανάληψης', 'Back to the start of the loop', ['KeyR'], { t: 'start' }], ['mark', 'Σημάδι εδώ', 'Marker here', ['KeyM'], { t: 'mark' }],
+    ['tap', 'Χτύπα τον ρυθμό', 'Tap the beat', [], { t: 'tap' }], ['play', 'Αναπαραγωγή, παύση', 'Play, pause', [], { t: 'toggle' }],
+    ['back', 'Πίσω', 'Back', [], { t: 'by', d: -1 }], ['forward', 'Μπροστά', 'Forward', [], { t: 'by', d: 1 }],
+    ['original', 'Άκου το αρχικό, και πίσω', 'Hear the original, and back', [], { t: 'original' }], ['next', 'Το επόμενο στην ουρά', 'Next in the queue', ['KeyN'], { t: 'next' }], ['reset', 'Όλα όπως στον δίσκο', 'Reset everything', ['Digit0', 'Numpad0'], { t: 'reset' }],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ['sec' + n, 'Επανάληψη μέρους ' + n, 'Loop section ' + n, ['Digit' + n, 'Numpad' + n], { t: 'sec', i: n - 1 }])
+  ].map(([id, el, en, keys, run]) => Object.freeze({ id, el, en, keys, run })));
+  const isCommand = (id) => COMMANDS.some((c) => c.id === id);
+  /** S opens the window; the rest already mean something in it. */
+  const TAKEN = new Set(['KeyS', 'Space', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter', 'NumpadEnter', 'Escape']);
+  const canBind = (code) => typeof code === 'string' && /^[A-Za-z0-9]{2,20}$/.test(code) && !TAKEN.has(code) && !/^(Alt|Control|Shift|Meta|CapsLock|Fn|OS)/.test(code);
+  /** A command's keys: yours, or the ones it comes with. */
+  const keysOf = (own, id) => own?.[id] ?? COMMANDS.find((c) => c.id === id).keys;
+  /** Give a key to a command, taking it from the one that had it. */
+  function bindKey(own, id, code) {
+    const from = COMMANDS.find((c) => c.id !== id && keysOf(own, c.id).includes(code))?.id ?? null, keys = { ...own };
+    if (from) keys[from] = keysOf(own, from).filter((k) => k !== code);
+    keys[id] = [...new Set([...keysOf(own, id), code])];
+    return { keys, from };
   }
+  /** What a command sends to the deck. */
+  function commandOf(id, { seekStep = 5, fine = false } = {}) {
+    const run = COMMANDS.find((c) => c.id === id)?.run; if (!run) return null;
+    return run.t === 'by' ? { t: 'by', s: run.d * (fine ? 1 : seekStep) } : run.t === 'step' ? { ...run, fine } : { ...run };
+  }
+  /** A keyboard event with Alt → a deck command, or null. AltGr (Ctrl+Alt) is left alone. */
+  function keyCommand(e, prefs = PREFS) {
+    if (!prefs.keysOn || !e.altKey || e.ctrlKey || e.metaKey) return null;
+    if (e.code === 'KeyS') return { t: 'panel' };
+    const c = COMMANDS.find((x) => keysOf(prefs.keys, x.id).includes(e.code));
+    return c ? commandOf(c.id, { seekStep: prefs.seekStep, fine: !!e.shiftKey }) : null;
+  }
+  const KEY_NAMES = { ArrowUp: '↑', ArrowDown: '↓', Minus: '−', Equal: '=', BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`', NumpadAdd: 'Num +', NumpadSubtract: 'Num −', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num .' };
+  const keyName = (code) => KEY_NAMES[code] ?? code.replace(/^Key|^Digit/, '').replace(/^Numpad(?=\d)/, 'Num ');
+
+  /* ---------- MIDI: a note, a pedal or button (down from 64 up), or a program change ---------- */
+  function midiControl(d) {
+    const kind = d[0] & 0xf0, ch = d[0] & 0x0f;
+    if (kind === 0x90) return { key: `note:${ch}:${d[1]}`, on: d[2] > 0 };
+    if (kind === 0x80) return { key: `note:${ch}:${d[1]}`, on: false };
+    if (kind === 0xb0) return { key: `cc:${ch}:${d[1]}`, on: d[2] >= 64 };
+    return kind === 0xc0 ? { key: `pc:${ch}:${d[1]}`, on: true } : null;
+  }
+  const midiName = (key) => { const [kind, ch, n] = key.split(':'); return `${{ note: '♪', cc: 'CC', pc: 'PC' }[kind]} ${n}${ch === '0' ? '' : ' / ' + (+ch + 1)}`; };
 
   /** The sizes of the lyrics, in px: small steps to read, large ones to see from the music stand. */
   const LYRIC_SIZES = Object.freeze([14, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48, 56, 64]);
-  const PREFS = Object.freeze({ lang: '', remember: true, pageButton: true, chords: true, lyricSize: 16, zoom: 34, started: false, tab: 'practise', catalog: true, finder: true });
+  const PREFS = Object.freeze({ lang: '', remember: true, pageButton: true, chords: true, lyricSize: 16, zoom: 34, started: false, tab: 'practise', catalog: true, finder: true,
+    same: false, wheel: true, snap: true, seekStep: 5, scrubMs: 0, wide: false, lowLatency: false, keysOn: true, keys: Object.freeze({}), midiOn: false, midi: Object.freeze({}) });
+  const SEEK_STEPS = Object.freeze([1, 2, 3, 5, 10, 15, 30]), SCRUB_MS = Object.freeze([0, 150, 300, 600]);
   function cleanPrefs(p) {
     const out = {};
     if (!p || typeof p !== 'object') return out;
-    for (const k of ['remember', 'pageButton', 'chords', 'started', 'catalog', 'finder']) if (typeof p[k] === 'boolean') out[k] = p[k];
+    for (const k of ['remember', 'pageButton', 'chords', 'started', 'catalog', 'finder', 'same', 'wheel', 'snap', 'wide', 'lowLatency', 'keysOn', 'midiOn']) if (typeof p[k] === 'boolean') out[k] = p[k];
     if (['', 'el', 'en'].includes(p.lang)) out.lang = p.lang;
     if (['practise', 'lyrics', 'sound'].includes(p.tab)) out.tab = p.tab;
     if (num(p.lyricSize) != null) out.lyricSize = clamp(p.lyricSize, LYRIC_SIZES[0], LYRIC_SIZES.at(-1));
     if (num(p.zoom) != null) out.zoom = clamp(p.zoom, 10, 140);
+    if (SEEK_STEPS.includes(p.seekStep)) out.seekStep = p.seekStep;
+    if (SCRUB_MS.includes(p.scrubMs)) out.scrubMs = p.scrubMs;
+    if (p.keys && typeof p.keys === 'object') out.keys = Object.fromEntries(Object.entries(p.keys).filter(([id, k]) => isCommand(id) && Array.isArray(k)).map(([id, k]) => [id, k.filter(canBind).slice(0, 8)]));
+    if (p.midi && typeof p.midi === 'object') out.midi = Object.fromEntries(Object.entries(p.midi).filter(([k, id]) => /^(note|cc|pc):\d{1,2}:\d{1,3}$/.test(k) && isCommand(id)).slice(0, 200));
     return out;
   }
 
   globalThis.SX = {
     clamp, num, LIMITS, defaults, cleanPractice, isDefault, centsToHz, hzToCents, soundOf, heardSemis, heardTime, fixLoop, loopWait, intoLoop, trainerNext,
     sortMarks, markEnd, markAt, inLoop, addMark, cleanMark, transpose, isChord, parseLyrics, timeLines, fold, titleWords: (s) => words(s).filter((w) => !ARTICLES.has(w)), scoreSong, findSong, searchSongs, readImport,
-    PEAKS_PER_SECOND, newPeaks, putPeak, packPeaks, unpackPeaks, dayKey, byDay, editQueue, okForDeck: (m) => check(DECK, m), okForWorker: (m) => check(WORKER, m), isVideoId: isId, keyCommand, PREFS, LYRIC_SIZES, cleanPrefs
+    PEAKS_PER_SECOND, newPeaks, putPeak, packPeaks, unpackPeaks, dayKey, byDay, editQueue, okForDeck: (m) => check(DECK, m), okForWorker: (m) => check(WORKER, m), isVideoId: isId, keyCommand, COMMANDS, commandOf, canBind, keysOf, bindKey, keyName, midiControl, midiName, keyRange, soundPart, cleanBeat, fitTaps, snapBeat, SEEK_STEPS, SCRUB_MS, PREFS, LYRIC_SIZES, cleanPrefs
   };
 })();

@@ -34,6 +34,8 @@ function receive(m) {
   else if (m.t === 'peaks') gotPeaks(m);
   else if (m.t === 'event') {
     if (m.kind === 'mark-exists') toast(t('Υπάρχει ήδη σημάδι εδώ', 'There is already a marker here'));
+    if (m.kind === 'tap-paused') toast(t('Χτύπα τον ρυθμό όσο παίζει', 'Tap the beat while it plays'));
+    if (m.kind === 'tap') { const e = $('#beat'), n = 4 - m.n; if (e && n > 0) e.textContent = n === 1 ? t('Άλλη μία', 'One more') : t(`Άλλες ${n}`, `${n} more`); }
     if (m.kind === 'queue-empty') toast(t('Τίποτα στην ουρά', 'Nothing in the queue'));
     if (m.kind === 'marked') toast(t('Νέο σημάδι στο ', 'Marker added at ') + mmss(m.t), () => send({ t: 'marks', marks: m.before }));
     if (m.kind === 'reset') toast(t('Όλα όπως στον δίσκο', 'Back to the recording'), () => send({ t: 'patch', practice: m.before }));
@@ -55,7 +57,7 @@ function gotState() {
     songShape = s; ROWS = D.song?.lyrics ? SX.parseLyrics(D.song.lyrics) : []; LY = SX.timeLines(ROWS, TIMING ? D.lineTimes : null, D.marks, dur());
     CH = LY.filter((l) => l.a != null).flatMap((l) => l.chords).sort((a, b) => a.t - b.t);
   }
-  const next = JSON.stringify([D.video, D.marks, p.loopA, p.loopB, p.loopEnabled, p.trainer, p.countIn, p.tapeSpeed, p.eq, p.reducer, p.formant, D.lineTimes, D.saved, D.song?.id, D.song?.lyrics, D.song?.found?.url, D.match, D.original, D.ad, D.capA, D.mono, D.engine.problem, D.ready]);
+  const next = JSON.stringify([D.video, D.marks, p.loopA, p.loopB, p.loopEnabled, p.trainer, p.countIn, p.tapeSpeed, p.eq, p.reducer, p.formant, D.lineTimes, D.saved, D.song?.id, D.song?.lyrics, D.song?.found?.url, D.match, D.original, D.ad, D.capA, D.mono, D.engine.problem, D.ready, D.beat, fitKey()]);
   if (next !== shape) { shape = next; render(); } else { syncTiles(); draw(true); }
 }
 
@@ -66,7 +68,7 @@ function render() {
   if (dragging || typing()) { later = true; return; }      // never pull a control from under the hand
   later = false;
   const surf = $('.surf'), f = document.activeElement?.closest?.('.surf [data-a]'), fk = f && [f.dataset.a, f.dataset.v || ''], fi = document.activeElement?.id;
-  const vb = $('.vb'), sc = vb?.scrollTop || 0, skey = vb?.dataset.k;
+  const vb = $('.vb'), sc = vb?.scrollTop || 0, skey = vb?.dataset.k, cv = $('.cover'), cs = cv?.scrollTop, ck = cv?.ariaLabel;
   let b = header();
   if (!P.started && V.conn !== 'wait') b += firstRun();
   else if (noVideo()) b += noVid();
@@ -81,6 +83,7 @@ function render() {
     + (V.toast ? `<div class="toast" role="status"><span>${esc(V.toast.m)}</span>${V.toast.undo ? `<button data-a="undo">${t('Αναίρεση', 'Undo')}</button>` : ''}</div>` : '');
   surf.innerHTML = b;
   const n = $('.vb'); if (n && skey === n.dataset.k) n.scrollTop = sc;
+  const nv = $('.cover'); if (nv && ck === nv.ariaLabel) nv.scrollTop = cs;
   const again = fi ? document.getElementById(fi) : null;
   if (again && again.matches('input[type=search],textarea')) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
   else if (fk) $$('.surf [data-a]').find((e) => e.dataset.a === fk[0] && (e.dataset.v || '') === fk[1])?.focus({ preventScroll: true });
@@ -139,6 +142,10 @@ function drawWave() {
     const H = v ? Math.max(3, (v / topPeak) ** 1.5 * 46) : 2;           // not heard yet: a flat line
     g.fillStyle = v && x < at ? COL.ink : COL.ink3; g.fillRect(X(x), 64 - H / 2, 2, H);
   }
+  if (D.beat && (60 / D.beat.bpm) * z >= 7) {
+    const len = 60 / D.beat.bpm; g.fillStyle = COL.ink3;
+    for (let n = Math.ceil((Math.max(0, at - mid / z) - D.beat.first) / len); ; n++) { const x = D.beat.first + n * len; if (X(x) > w || (T && x > T)) break; g.fillRect(X(x), 34, 1, 5); }
+  }
   const font = getComputedStyle(document.body).fontFamily; g.textAlign = 'left'; g.textBaseline = 'middle';
   g.font = '600 11px ' + font;
   D.marks.forEach((m, i) => { const x = X(m.t); if (x < -120 || x > w) return; g.fillStyle = COL.ink2; g.fillRect(x, 34, 1, h - 34); g.fillText(i + 1 + '  ' + m.label, x + 6, h - 13); });
@@ -180,7 +187,10 @@ function draw(force) {
 let tt;
 function toast(m, undo) { clearTimeout(tt); V.toast = { m, undo }; render(); tt = setTimeout(() => { V.toast = null; $('.toast')?.remove(); }, 4500); }
 function language() { EL = P.lang === 'el'; const r = document.documentElement; r.lang = P.lang; r.dataset.brand = EL ? 'rebetiko' : 'syntax'; document.title = NAME(); COL = null; }
-async function setPref(patch) { P = (await worker({ t: 'prefs', patch })) ?? P; language(); render(); }
+async function setPref(patch, more) { P = (await worker({ t: 'prefs', patch, ...more })) ?? P; language(); render(); listenMidi(); }
+/** Changed in another window. Not for zoom, size and tab: those belong to the window you change them in. */
+const settled = (p) => JSON.stringify({ ...p, zoom: 0, tab: 0, lyricSize: 0 });
+chrome.storage.local.onChanged.addListener(async (c) => { if (!c.prefs || settled(c.prefs.newValue) === settled(c.prefs.oldValue)) return; P = (await worker({ t: 'prefs' })) ?? P; language(); render(); listenMidi(); });
 const setLoop = (a, b, go) => send({ t: 'setLoop', a, b, go });
 /** Move the loop's edges without jumping to its start. */
 const move = (a, b) => send({ t: 'patch', practice: { loopA: a, loopB: Math.min(b, dur() - 0.15) } });
@@ -217,7 +227,7 @@ const ACT = {
   hist() { V.hist = !V.hist; V.menu = null; V.sure = false; render(); if (V.hist) getHistory(); },
   menu(v) { V.menu = v && V.menu !== v ? v : null; render(); if (V.menu) $('.pop button')?.focus(); },
   cover(v) {
-    V.cover = v || null; V.menu = null; V.lq = ''; V.found = null; V.ferr = null; V.fs = null;
+    V.cover = v || null; V.learn = null; V.menu = null; V.lq = ''; V.found = null; V.ferr = null; V.fs = null;
     if (v === 'link') { if (D?.match?.songs?.length) V.found = { songs: D.match.songs }; else findSongs(''); }
     render(); ($('.cover input,.cover textarea') ?? $('.cover button'))?.focus();
   },
@@ -228,15 +238,24 @@ const ACT = {
   mhere(v) { send({ t: 'marks', marks: D.marks.map((m, i) => (i === +v ? { ...m, t: now() } : m)) }); },
   mdel(v) { const before = D.marks; send({ t: 'marks', marks: before.filter((_, i) => i !== +v) }); toast(t('Διαγράφηκε', 'Deleted'), () => send({ t: 'marks', marks: before })); },
   nudge(v) { const [k, d] = v.split(','), l = L(), n = l[k] + d * 0.1; if (k === 'a') move(clamp(n, 0, l.b - 0.3), l.b); else move(l.a, clamp(n, l.a + 0.3, dur())); },
-  snap(k) { const l = L(), n = [0, ...D.marks.map((m) => m.t), dur()].reduce((a, b) => (Math.abs(b - l[k]) < Math.abs(a - l[k]) ? b : a)); if (k === 'a' && n < l.b) move(n, l.b); if (k === 'b' && n > l.a) move(l.a, n); },
+  snap(k) { const l = L(), n = [0, ...D.marks.map((m) => m.t), dur(), ...(D.beat ? [SX.snapBeat(D.beat, l[k])] : [])].reduce((a, b) => (Math.abs(b - l[k]) < Math.abs(a - l[k]) ? b : a)); if (k === 'a' && n < l.b) move(n, l.b); if (k === 'b' && n > l.a) move(l.a, n); },
   tog(k) {
     const p = D ? pr() : null, T = p?.trainer;
     if (k === 'ramp') send({ t: 'patch', practice: { trainer: { ...T, enabled: !T.enabled, target: T.target > p.speed ? T.target : Math.min(2, p.speed + 0.1) } } });
     else if (k === 'count') send({ t: 'patch', practice: { countIn: !p.countIn } });
     else if (k === 'tape') send({ t: 'patch', practice: { tapeSpeed: !p.tapeSpeed } });
+    else if (k === 'midiOn' && !P.midiOn) askMidi();
     else if (k === 'timing') { V.timing = !V.timing; render(); }
     else setPref({ [k]: !P[k] }).then(() => { if (k === 'catalog' && P.catalog) send({ t: 'rematch' }); });
   },
+  keep(v) { setPref({ remember: v !== 'none', same: v === 'all' }, v === 'all' && D?.ready ? { shared: SX.soundPart(pr()) } : {}); },
+  seekStep: (v) => setPref({ seekStep: +v }), scrubMs: (v) => setPref({ scrubMs: +v }),
+  tap: (v, e) => { if (!e?.detail) send({ t: 'tap' }); },   // with the mouse it counts on the way down, below
+  nobeat() { const beat = D.beat; send({ t: 'beat', beat: null }); toast(t('Ο ρυθμός ξεχάστηκε', 'Beat forgotten'), () => send({ t: 'beat', beat })); },
+  learn(v) { V.learn = v || null; render(); },
+  unbind(v) { const [id, code] = v.split(','); setPref({ keys: { ...P.keys, [id]: SX.keysOf(P.keys, id).filter((k) => k !== code) } }); },
+  unmidi(v) { const midi = { ...P.midi }; delete midi[v]; setPref({ midi }); },
+  keysback() { const { keys, midi } = P; V.learn = null; setPref({ keys: {}, midi: {} }).then(() => toast(t('Τα αρχικά πλήκτρα', 'Original keys'), () => setPref({ keys, midi }))); },
   train(v) { const [k, d] = v.split(','), T = pr().trainer; send({ t: 'patch', practice: { trainer: { ...T, [k]: k === 'step' ? clamp(T.step + d * 0.01, 0.01, 0.2) : clamp(T.target + d * 0.05, 0.5, 2) } } }); },
   zoom(d) { P.zoom = clamp(P.zoom * (d > 0 ? 1.4 : 1 / 1.4), 10, 140); drawWave(); worker({ t: 'prefs', patch: { zoom: P.zoom } }); },
   ls(d) { const S = SX.LYRIC_SIZES, i = S.findIndex((x) => x >= P.lyricSize); setPref({ lyricSize: S[clamp(i + +d, 0, S.length - 1)] }); },
@@ -320,7 +339,7 @@ for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { if (
 let wt = 0;
 document.addEventListener('wheel', (e) => {
   const x = e.target.closest('.tile');
-  if (x && !x.classList.contains('dis')) { e.preventDefault(); const n = Date.now(); if (n - wt < 60) return; wt = n; ACT.step(x.dataset.tile + ',' + (e.deltaY < 0 ? 1 : -1), e); }
+  if (x && P.wheel && !x.classList.contains('dis')) { e.preventDefault(); const n = Date.now(); if (n - wt < 60) return; wt = n; ACT.step(x.dataset.tile + ',' + (e.deltaY < 0 ? 1 : -1), e); }
   if (e.target.closest('.ly') && V.follow) { V.follow = false; draw(); }
 }, { passive: false });
 
@@ -328,11 +347,12 @@ document.addEventListener('wheel', (e) => {
 document.addEventListener('pointerdown', (e) => {
   if (e.button || noVideo() || off() || isLive()) return;
   const h = e.target.closest('.hdl'), s = e.target.closest('[data-seek]'), w = e.target.closest('#wave canvas'); if (!(h || s || w)) return;
-  const T = dur(); let mv, up = () => {};
-  const go = (x) => { x = clamp(x, 0, T - 0.05); D.transport = { ...D.transport, t: x, at: Date.now() }; draw(); send({ t: 'seek', s: x }); };
+  const T = dur(); let mv, up = () => {}, alt = false;
+  const go = (x) => { x = clamp(x, 0, T - 0.05); D.transport = { ...D.transport, t: x, at: Date.now() }; draw(); send({ t: 'scrub', s: x }); };
   if (h) {
     const r = $('.tl .bar').getBoundingClientRect(), k = h.dataset.h;
-    mv = (x) => { const v = clamp((x - r.left) / r.width, 0, 1) * T, l = L(); let q = v; for (const m of [...D.marks.map((m) => m.t), T]) if (!e.altKey && Math.abs(m - v) < T / 130) q = m; if (k === 'a') move(Math.min(q, l.b - 0.5), l.b); else move(l.a, Math.max(q, l.a + 0.5)); };
+    mv = (x) => { const v = clamp((x - r.left) / r.width, 0, 1) * T, l = L(); let q = P.snap && !e.altKey && !alt ? SX.snapBeat(D.beat, v) : v; if (k === 'a' ? q > l.b - 0.3 : q < l.a + 0.3) q = v;
+      for (const m of [...D.marks.map((m) => m.t), T]) if (!e.altKey && !alt && Math.abs(m - v) < T / 130) q = m; if (k === 'a') move(Math.min(q, l.b - 0.3), l.b); else move(l.a, Math.max(q, l.a + 0.3)); };
   } else if (s) { const r = s.getBoundingClientRect(); mv = (x) => go(clamp((x - r.left) / r.width, 0, 1) * T); mv(e.clientX); }
   else {
     const x0 = e.clientX, t0 = now(), r = w.getBoundingClientRect(), y = e.clientY - r.top; let moved = 0;
@@ -340,7 +360,7 @@ document.addEventListener('pointerdown', (e) => {
     up = () => { if (moved > 3) return; const x = t0 + (x0 - r.left - r.width / 2) / P.zoom, c = y < 32 && CH.filter((c) => c.t <= x).pop(); go(c ? c.t : x); };
   }
   e.preventDefault();
-  const m = (ev) => mv(ev.clientX), u = () => { removeEventListener('pointermove', m); removeEventListener('pointerup', u); removeEventListener('pointercancel', u); up(); };
+  const m = (ev) => { alt = ev.altKey; mv(ev.clientX); }, u = () => { removeEventListener('pointermove', m); removeEventListener('pointerup', u); removeEventListener('pointercancel', u); up(); };
   addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u);
 });
 
@@ -361,23 +381,60 @@ document.addEventListener('pointerdown', () => { tabbed = false; }, true);
 function plainKey(e) {
   if (e.altKey || e.ctrlKey || e.metaKey || V.cover || V.menu || e.target.matches('input,textarea,select')) return null;
   if (e.code === 'Space') return tabbed && e.target.matches('button,a') ? null : { t: 'toggle' };
-  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') return { t: 'by', s: e.code === 'ArrowLeft' ? -5 : 5 };
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') return SX.commandOf(e.code === 'ArrowLeft' ? 'back' : 'forward', { seekStep: P.seekStep, fine: e.shiftKey });
   if (e.code === 'KeyS' || (V.hist && SIDE && /^Arrow/.test(e.code))) return null;      // the history scrolls
-  return SX.keyCommand({ altKey: true, code: e.code, shiftKey: e.shiftKey });
+  return SX.keyCommand({ altKey: true, code: e.code, shiftKey: e.shiftKey }, P);
 }
+/** The next key you press belongs to the command you chose. */
+document.addEventListener('keydown', (e) => {
+  if (!V.learn) return;
+  if (e.key === 'Tab' || /^(Alt|Control|Shift|Meta)/.test(e.code)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
+  if (e.key === 'Escape') { ACT.learn(''); return; }
+  if (!SX.canBind(e.code)) { toast(t('Αυτό το πλήκτρο έχει ήδη άλλη δουλειά', 'That key already has another job')); return; }
+  const { keys, from } = SX.bindKey(P.keys, V.learn, e.code); V.learn = null; setPref({ keys }).then(() => moved(from));
+}, true);
+const moved = (id) => { const c = SX.COMMANDS.find((x) => x.id === id); if (c) toast(t('Το είχε: ', 'Taken from: ') + t(c.el, c.en)); };
+document.addEventListener('pointerdown', (e) => { const b = !e.button && e.target.closest('[data-a=tap]'); if (b && !b.disabled) send({ t: 'tap' }); }, true);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Tab') tabbed = true;
   if (e.key === 'Escape') { if (V.cover || V.menu) { e.preventDefault(); if (V.cover) ACT.cover(); else ACT.menu(); } return; }
-  if (e.target.matches('.bar') && !e.altKey && /^(Arrow(Left|Right)|Home|End)$/.test(e.key)) { send({ t: 'seek', s: e.key === 'Home' ? 0 : e.key === 'End' ? dur() - 1 : now() + (e.key === 'ArrowLeft' ? -5 : 5) }); e.preventDefault(); return; }
+  if (e.target.matches('.bar') && !e.altKey && /^(Arrow(Left|Right)|Home|End)$/.test(e.key)) { send({ t: 'seek', s: e.key === 'Home' ? 0 : e.key === 'End' ? dur() - 1 : now() + (e.key === 'ArrowLeft' ? -1 : 1) * P.seekStep }); e.preventDefault(); return; }
   if (e.target.matches('.edl input') && e.key === 'Enter') { e.target.blur(); return; }
   if (e.key === 'Enter' && !V.busy && e.target.id === 'fq') { e.preventDefault(); ACT.find(); return; }
-  const c = SX.keyCommand(e) ?? plainKey(e); if (!c || (e.repeat && !['step', 'by'].includes(c.t))) return;
+  const c = SX.keyCommand(e, P) ?? plainKey(e); if (!c || (e.repeat && !['step', 'by'].includes(c.t))) return;
   e.preventDefault();
   if (c.t === 'panel') window.close(); else if (!noVideo() && P.started) send(c);
 });
 addEventListener('resize', drawWave);
 document.fonts.addEventListener('loadingdone', () => drawWave());   // the canvas doesn't redraw itself when the font arrives
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { COL = null; drawWave(); });
+
+/* ---------- MIDI: the side panel listens, for the video beside it. Chrome asks once, in a page of its own ---------- */
+let midi = null;
+const held = new Set(), midiAllowed = async () => !!navigator.requestMIDIAccess && (await navigator.permissions.query({ name: 'midi' }).catch(() => null))?.state === 'granted';
+async function askMidi() { if (await midiAllowed()) return setPref({ midiOn: true }); chrome.tabs.create({ url: chrome.runtime.getURL('ui/midi.html') }); }
+async function listenMidi() {
+  if (!SIDE) return;
+  if (!P.midiOn) { if (midi) { midi.onstatechange = null; for (const i of midi.inputs.values()) i.onmidimessage = null; midi = null; held.clear(); } return; }
+  if (midi) return;
+  const now = (await midiAllowed()) ? await navigator.requestMIDIAccess().catch(() => null) : null;
+  if (midi || !P.midiOn) return;
+  if ((midi = now)) midi.onstatechange = midiInputs; midiInputs();
+}
+function midiInputs() {
+  const list = midi ? [...midi.inputs.values()].filter((i) => i.state === 'connected') : null, names = list?.map((i) => i.name || 'MIDI') ?? null;
+  for (const i of list ?? []) i.onmidimessage = onMidi;
+  if (JSON.stringify(names) !== JSON.stringify(V.midi)) { V.midi = names; if (V.cover === 'settings') render(); }
+}
+async function onMidi({ data }) {
+  const c = SX.midiControl(data); if (!c) return;
+  if (!c.on) { held.delete(c.key); return; }
+  if (held.has(c.key)) return; if (!c.key.startsWith('pc')) held.add(c.key);      // a pedal sends many values on its way down
+  if (V.learn) { const id = V.learn, from = P.midi[c.key]; V.learn = null; setPref({ midi: { ...P.midi, [c.key]: id } }).then(() => from !== id && moved(from)); return; }
+  const run = SX.commandOf(P.midi[c.key], { seekStep: P.seekStep }); if (!run || noVideo() || !P.started) return;
+  if ((await chrome.windows.getLastFocused()).id === WINDOW) send(run);      // one window answers, not all of them
+}
 
 /* ---------- start ---------- */
 let WINDOW = 0;
@@ -390,5 +447,5 @@ let WINDOW = 0;
     chrome.tabs.onActivated.addListener((x) => { if (x.windowId === WINDOW) follow(); });
     chrome.tabs.onUpdated.addListener((id, x, tab) => { if (x.status === 'complete' && tab.active && tab.windowId === WINDOW) follow(); });
   }
-  render(); await follow(); getHistory(); setQueue({});
+  render(); listenMidi(); await follow(); getHistory(); setQueue({});
 })();

@@ -16,18 +16,18 @@
   const wave = new SXPeaks(onlevel);
   const button = new SXButton(() => ask({ t: 'panel' }));
 
-  const S = { video: null, practice: SX.defaults(), marks: [], lineTimes: {}, saved: false, song: null, match: null, original: false, ad: false, pass: 1, capA: null, hold: 0, kept: false };
-  let el = null, peaks = null, dirtyPeaks = false, token = 0, loadedAt = 0, reapplied = 0, ourRate = null, theirRate = null, loaded = false, asked = false;   // the speed we set last; the speed you chose in YouTube's own menu
+  const S = { video: null, practice: SX.defaults(), marks: [], lineTimes: {}, saved: false, song: null, match: null, beat: null, original: false, ad: false, pass: 1, capA: null, hold: 0, kept: false };
+  let el = null, scrub = null, peaks = null, dirtyPeaks = false, token = 0, loadedAt = 0, reapplied = 0, ourRate = null, theirRate = null, loaded = false, asked = false;   // the speed we set last; the speed you chose in YouTube's own menu
 
   /* ---------- reading ---------- */
   const rate = () => el?.playbackRate || 1;
   const duration = () => S.video?.duration || 0;
   const heard = () => (el ? SX.heardTime(el.currentTime, engine.delay, rate()) : 0);
   const loop = () => (S.practice.loopEnabled && S.practice.loopA != null && S.practice.loopB != null ? { a: S.practice.loopA, b: S.practice.loopB } : null);
-  const transport = () => ({ playing: !!el && !el.paused && !S.ad && !S.hold, t: heard(), at: Date.now(), rate: rate(), pass: S.pass, hold: S.hold });
+  const transport = () => ({ playing: !!el && !el.paused && !S.ad && !S.hold && !scrub, t: scrub ? scrub.s : heard(), at: Date.now(), rate: rate(), pass: S.pass, hold: S.hold });
   const soundOn = () => engine.problem === null;
   const state = () => ({
-    video: S.video, transport: transport(), practice: S.practice, marks: S.marks, lineTimes: S.lineTimes, saved: S.saved, song: S.song, match: S.match,
+    video: S.video, transport: transport(), practice: S.practice, marks: S.marks, lineTimes: S.lineTimes, saved: S.saved, song: S.song, match: S.match, beat: S.beat,
     original: S.original, ad: S.ad, capA: S.capA, volume: el?.volume ?? 1, muted: el?.muted ?? false, mono: wave.mono, engine: { mode: engine.mode, delay: engine.delay, problem: engine.problem },
     ready: loaded && !!el && (duration() > 0 || S.video?.kind === 'live')
   });
@@ -48,8 +48,10 @@
   }
 
   /* ---------- applying ---------- */
+  /** Low latency: shorter blocks. Below 60 the low strings go out of tune (measured: 40 is up to 74 cents off at 82 Hz). The formant and more than an octave down need the long ones. */
+  const block = () => { const ms = prefs.lowLatency && !S.practice.formant && S.practice.transpose >= -12 ? 60 : 80; if (ms !== engine.blockMs) engine.setBlock(ms); };
   function applySound() {
-    if (!el) return;
+    block(); if (!el) return;
     if (S.ad || S.video?.kind === 'short') { if (engine.mode !== 'native') engine.set(el, SX.soundOf(S.practice, { original: true })); return; }
     engine.set(el, SX.soundOf(S.practice, { original: S.original }));
   }
@@ -66,14 +68,15 @@
 
   /** The one way practice values change. */
   function patch(p, { keep = true } = {}) {
-    S.practice = { ...S.practice, ...SX.cleanPractice(p) };
+    const n = SX.cleanPractice(p), r = SX.keyRange(prefs, S.practice.transpose); if (n.transpose != null) n.transpose = SX.clamp(n.transpose, -r, r);
+    S.practice = { ...S.practice, ...n };
     if (keep) save();
     apply(); publish();
   }
 
   /* ---------- the loop ---------- */
   let timer = 0;
-  const running = () => loop() && el && !el.paused && !el.seeking && !S.ad && !S.hold && el.readyState > 2;
+  const running = () => loop() && el && !el.paused && !el.seeking && !S.ad && !S.hold && !scrub && el.readyState > 2;
   function arm() { clearTimeout(timer); timer = 0; if (running()) step(); }
   function step() {
     if (!running()) return;
@@ -95,7 +98,7 @@
   }
   /** Four clicks at the song's own beat, then the music. */
   function countIn() {
-    const beat = 60 / ((S.song?.bpm || 80) * rate()), mine = (countIn.run = (countIn.run ?? 0) + 1);
+    const beat = 60 / ((S.beat?.bpm || S.song?.bpm || 80) * rate()), mine = (countIn.run = (countIn.run ?? 0) + 1);
     let ctx = engine.ctx; if (!ctx) try { ctx = countIn.ctx ??= new AudioContext(); ctx.resume(); } catch { /* silent count */ }
     el.pause();
     const beep = (n) => { if (ctx?.state !== 'running') return; const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime; o.frequency.value = n === 4 ? 1760 : 1175; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.4 * el.volume, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06); o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.07); };
@@ -104,7 +107,30 @@
   }
   const cancelCount = () => { countIn.run = (countIn.run ?? 0) + 1; S.hold = 0; };
 
-  function seek(t) { if (!el || S.ad) return; cancelCount(); el.currentTime = SX.clamp(t, 0, Math.max(0, (duration() || Infinity) - 0.05)); tick(); }
+  /* ---------- a short listen while you drag a paused song ---------- */
+  function preview(t) {
+    if (!el || S.ad) return;
+    if (!prefs.scrubMs || S.video?.kind !== 'video' || (!scrub && !el.paused)) return seek(t);
+    cancelCount(); t = SX.clamp(t, 0, Math.max(0, duration() - 0.05));
+    const first = !scrub; scrub ??= {}; clearTimeout(scrub.timer); scrub.s = t; el.currentTime = t;
+    if (first) el.play().catch(() => endPreview());
+    tick();
+  }
+  /** Counted from when it sounds, not from when it was asked for. */
+  function previewHeard() { if (!scrub || el.paused || el.seeking) return; clearTimeout(scrub.timer); scrub.timer = setTimeout(endPreview, prefs.scrubMs); }
+  function endPreview({ stay = true } = {}) { if (!scrub) return; const { s, timer: x } = scrub; clearTimeout(x); if (stay) { el.pause(); el.currentTime = s; } scrub = null; publish(); }
+
+  /* ---------- the beat, tapped along ---------- */
+  let taps = [];
+  function tap() {
+    if (el.paused || S.video.kind !== 'video') return say('tap-paused');
+    const t = heard(), last = taps.at(-1); if (last != null && (t <= last || t - last > 3 * Math.max(1, rate()))) taps = [];
+    taps.push(t); if (taps.length > 64) taps.shift();
+    const beat = SX.fitTaps(taps); if (beat) { S.beat = beat; save(); publish(); } else say('tap', { n: taps.length });
+  }
+  const onBeat = (t) => (prefs.snap ? SX.snapBeat(S.beat, t) : t);
+
+  function seek(t) { if (!el || S.ad) return; endPreview(); cancelCount(); el.currentTime = SX.clamp(t, 0, Math.max(0, (duration() || Infinity) - 0.05)); tick(); }
   function setLoop(a, b, { go = false } = {}) {
     const l = SX.fixLoop(a, b, duration()); S.pass = 1; S.capA = null;
     patch({ loopA: l.a, loopB: l.b, loopEnabled: true });
@@ -122,14 +148,15 @@
       else if (p.tapeSpeed) patch({ speed: 2 ** ((Math.round(12 * Math.log2(p.speed)) + d) / 12) });
       else patch({ transpose: p.transpose + d });
     },
-    toggle() { if (!el || S.ad) return; if (S.hold) { cancelCount(); tick(); } else if (el.paused) el.play().catch(() => {}); else el.pause(); },
-    seek: (m) => seek(m.s),
+    toggle() { if (!el || S.ad) return; if (scrub) return endPreview({ stay: false }); if (S.hold) { cancelCount(); tick(); } else if (el.paused) el.play().catch(() => {}); else el.pause(); },
+    seek: (m) => seek(m.s), scrub: (m) => preview(m.s), tap,
+    beat({ beat }) { taps = []; S.beat = SX.cleanBeat(beat); save(); publish(); },
     by({ s }) { const l = loop(), t = el.currentTime; seek(l && t >= l.a && t <= l.b ? SX.clamp(t + s, l.a, l.b - 0.1) : t + s); },
     start() { const l = loop(); seek(l && el.currentTime > l.a + 0.4 ? l.a : 0); },
     ab() {
       const t = heard();
-      if (S.capA != null) { const a = S.capA; S.capA = null; if (Math.abs(t - a) > 0.3) setLoop(a, t); }
-      else if (loop()) patch({ loopEnabled: false }); else S.capA = t;
+      if (S.capA != null) { const a = S.capA; S.capA = null; if (Math.abs(t - a) > 0.3) { const b = onBeat(t); setLoop(a, Math.abs(b - a) > 0.05 || !S.beat ? b : a + 60 / S.beat.bpm); } }
+      else if (loop()) patch({ loopEnabled: false }); else S.capA = onBeat(t);
       publish();
     },
     loop() {
@@ -147,7 +174,7 @@
       setLoop(a, b, { go: true });
     },
     mark() {
-      const el_ = prefs.lang === 'el', next = SX.addMark(S.marks, heard(), { label: el_ ? 'Σημάδι' : 'Marker', first: el_ ? 'Αρχή' : 'Start', id });
+      const el_ = prefs.lang === 'el', next = SX.addMark(S.marks, onBeat(heard()), { label: el_ ? 'Σημάδι' : 'Marker', first: el_ ? 'Αρχή' : 'Start', id });
       if (!next) return say('mark-exists');
       const before = S.marks; S.marks = next; save(); publish(); say('marked', { t: heard(), before });
     },
@@ -157,7 +184,7 @@
       const before = S.practice, d = SX.defaults(); if (SX.isDefault(before)) return;
       patch({ ...d, loopA: before.loopA, loopB: before.loopB, loopEnabled: before.loopEnabled, trainer: before.trainer, countIn: before.countIn }); say('reset', { before });
     },
-    original({ on }) { S.original = on; apply(); publish(); },
+    original({ on = !S.original }) { S.original = on; apply(); publish(); },
     volume({ v }) { if (el) { el.volume = SX.clamp(v, 0, 1); if (v > 0) el.muted = false; } },
     saved({ on }) { S.saved = on; save(); publish(); },
     async link({ songId }) {
@@ -184,7 +211,7 @@
     clearTimeout(saving);
     if (!saving || !S.video || !loaded || !prefs.remember) { saving = 0; return; }
     saving = 0;
-    const { id: videoId, title, channel } = S.video, p = { practice: S.practice, marks: S.marks, lineTimes: S.lineTimes, saved: S.saved, ...extra }; extra = {};
+    const { id: videoId, title, channel } = S.video, p = { practice: S.practice, marks: S.marks, lineTimes: S.lineTimes, saved: S.saved, beat: S.beat, ...extra }; extra = {};
     if (S.match) p.songId = S.song?.id ?? null;   // for the history; `link` is only what you chose yourself
     if (title) p.title = title; if (channel) p.channel = channel; if (duration()) p.duration = duration();
     ask({ t: 'save', videoId, patch: p });
@@ -195,7 +222,7 @@
   }
   let playedFrom = 0, played = 0;
   function countTime(end) {
-    const now = Date.now(), on = (S.kept || (S.song && ports.size && prefs.remember)) && loaded && el && !el.paused && !S.ad;
+    const now = Date.now(), on = (S.kept || (S.song && ports.size && prefs.remember)) && loaded && el && !el.paused && !S.ad && !scrub;
     if (playedFrom && on) played += Math.min(5, (now - playedFrom) / 1000);
     playedFrom = on ? now : 0;
     if (!S.kept) { if (on && played >= 10) save(); else return; }
@@ -213,7 +240,7 @@
 
   /* ---------- a new video ---------- */
   const EVENTS = {
-    play: () => { arm(); publish(); }, pause: () => { clearTimeout(timer); publish(); }, seeking: () => clearTimeout(timer), seeked: () => { arm(); tick(); }, playing: () => { arm(); tick(); }, waiting: () => { clearTimeout(timer); tick(); },
+    play: () => { arm(); publish(); }, pause: () => { clearTimeout(timer); publish(); }, seeking: () => clearTimeout(timer), seeked: () => { arm(); tick(); previewHeard(); }, playing: () => { arm(); tick(); previewHeard(); }, waiting: () => { clearTimeout(timer); tick(); },
     volumechange: publish,
     /** The song is over: the queue goes on. An advert ends too, on the same element, so check that it is really the song. */
     async ended() {
@@ -228,22 +255,24 @@
     }
   };
   function bind(video) {
-    if (video === el) return;
+    if (video === el) return; endPreview();
     if (el) for (const e in EVENTS) el.removeEventListener(e, EVENTS[e]);
     el = video;
     if (el) for (const e in EVENTS) el.addEventListener(e, EVENTS[e]);
   }
   async function load(where) {
-    countTime(true); flush(); flushPeaks(); cancelCount(); clearTimeout(timer); wave.stop();
+    endPreview({ stay: false }); countTime(true); flush(); flushPeaks(); cancelCount(); clearTimeout(timer); wave.stop(); taps = [];
     const mine = ++token, short = where.kind === 'short'; loaded = false;
-    Object.assign(S, { video: { id: where.id, title: '', channel: '', duration: 0, kind: short ? 'short' : 'video' }, practice: SX.defaults(), marks: [], lineTimes: {}, saved: false, song: null, match: null, original: false, pass: 1, capA: null, kept: false });
+    Object.assign(S, { video: { id: where.id, title: '', channel: '', duration: 0, kind: short ? 'short' : 'video' }, practice: SX.defaults(), marks: [], lineTimes: {}, saved: false, song: null, match: null, beat: null, original: false, pass: 1, capA: null, kept: false });
     peaks = null; dirtyPeaks = false; fresh = []; played = 0; reapplied = 0; saving = 0; extra = {};
     publish();
     if (short) { applySound(); return; }
-    const row = await ask({ t: 'load', videoId: where.id }); if (mine !== token) return;
-    if (row) { S.practice = { ...SX.defaults(), ...SX.cleanPractice(row.practice) }; S.marks = (row.marks ?? []).map(SX.cleanMark).filter(Boolean); S.lineTimes = row.lineTimes ?? {}; S.saved = !!row.saved; S.kept = true; }
+    const kept = await ask({ t: 'load', videoId: where.id }); if (mine !== token) return;
+    const row = kept?.row, shared = kept?.shared;   // shared: the sound that is the same for all
+    if (row) { S.practice = { ...SX.defaults(), ...SX.cleanPractice(row.practice) }; S.marks = (row.marks ?? []).map(SX.cleanMark).filter(Boolean); S.lineTimes = row.lineTimes ?? {}; S.saved = !!row.saved; S.beat = SX.cleanBeat(row.beat); S.kept = true; }
     else if (el && !S.ad) S.practice.speed = SX.cleanPractice({ speed: theirRate ?? (ourRate === null ? el.playbackRate : 1) }).speed;   // YouTube's own speed carries on, the last video's practice speed does not
-    if (S.practice.speed !== 1 && row) ourRate = S.practice.speed;
+    if (shared) S.practice = { ...S.practice, ...SX.soundPart(SX.defaults()), ...SX.soundPart(shared) };
+    if (S.practice.speed !== 1 && (row || shared)) ourRate = S.practice.speed;
     loaded = true; loadedAt = Date.now(); fit(); apply(); publish();
     if (row?.peaks && duration()) { const p = SX.unpackPeaks(row.peaks); if (p.length === SX.newPeaks(duration()).length) { if (peaks) peaks.forEach((v, i) => v > p[i] && (p[i] = v)); peaks = p; sendPeaks(); } }
     if (row) save();   // it moves to the top of the history
@@ -268,7 +297,7 @@
     if (!chrome.runtime?.id) return retire();
     const where = SXPage.where(), video = SXPage.video(), ad = SXPage.isAd();
     if (video !== el) { bind(video); if (loaded) apply(); }
-    if (ad !== S.ad) { S.ad = ad; cancelCount(); if (ad) wave.stop(); else loadedAt = Date.now(); apply(); publish(); }
+    if (ad !== S.ad) { S.ad = ad; endPreview({ stay: false }); cancelCount(); if (ad) wave.stop(); else loadedAt = Date.now(); apply(); publish(); }
     if (where.id !== (S.video?.id ?? null)) {
       if (where.id) load(where);
       else { countTime(true); flush(); flushPeaks(); token++; loaded = false; S.video = null; clearTimeout(timer); wave.stop(); applyIdle(); publish(); }
@@ -287,8 +316,9 @@
   /* the click that unlocks sound: any click or key on the page will do */
   for (const e of ['pointerup', 'keydown']) addEventListener(e, () => { if (engine.problem === 'needs-click') setTimeout(applySound, 50); }, true);
   addEventListener('keydown', (e) => {
-    const c = alive && SX.keyCommand(e); if (!c || (c.t !== 'panel' && !S.video)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); if (c.t === 'panel') ask({ t: 'panel' }); else command(c);
+    const c = alive && SX.keyCommand(e, prefs); if (!c || (c.t !== 'panel' && !S.video)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && !['step', 'by'].includes(c.t)) return;
+    if (c.t === 'panel') ask({ t: 'panel' }); else command(c);
   }, true);
 
   /* ---------- views ---------- */
@@ -300,7 +330,7 @@
     port.postMessage({ t: 'state', state: state() }); sendPeaks([port]); look();
     if (!asked && S.match && !S.song) RUN.rematch();   // now that someone is looking, the catalogue may be asked
   });
-  const setPrefs = (p) => { if (p) { prefs = { ...SX.PREFS, ...p }; face(); } };
+  const setPrefs = (p) => { if (p) { prefs = { ...SX.PREFS, ...p }; block(); face(); } };
   chrome.runtime.onMessage.addListener((m, sender) => { if (sender.id === chrome.runtime.id && m?.t === 'prefs') setPrefs(m.prefs); });
   globalThis.syntaxDeck = { S, engine, wave, command, get peaks() { return peaks; } };   // this world is ours alone; the browser checks read it
   ask({ t: 'prefs' }).then((p) => { setPrefs(p); look(); });

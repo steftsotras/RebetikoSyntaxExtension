@@ -109,3 +109,6 @@ html:has(body[data-mode=compact]){overflow:hidden}
 .src{display:grid;gap:4px;width:100%}.src div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px}
 .hw{display:flex;align-items:center;padding-right:8px}.hw .hr{flex:1;min-width:0;padding-right:8px}.hw:hover{background:var(--fill)}.hw .hr:hover{background:none}.hw .iconbtn{flex:none;color:var(--ink-2)}.hw .iconbtn[aria-pressed=true]{color:var(--signal)}
 [data-qi].over{box-shadow:inset 0 2px 0 var(--signal)}
+.set{padding:0 0 16px}.set>*+*{border-top:1px solid var(--line)}.opt{padding:10px 16px}.opt b{font-weight:400}.opt .chip{padding:0 11px}.set .line{padding-block:8px}
+.keys .ks{flex-wrap:wrap;justify-content:end;max-width:190px}.ks .iconbtn{width:28px;height:28px;color:var(--ink-2)}.ks .btn{height:28px;padding:0 10px}.kb:hover kbd{background:var(--fill-hover);text-decoration:line-through}kbd.md{color:var(--signal)}
+.cover>*{flex:none}.opt .chips{flex-wrap:wrap}

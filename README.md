@@ -34,6 +34,25 @@ In the extension's window they work on their own. On the YouTube page, hold
 
 Only in its window: `space` plays and pauses, `←` `→` move 5 seconds.
 
+These are the ones it comes with. In the menu, under **Shortcuts**, press `+`
+next to a command and then the key you want.
+
+## Settings
+
+In the menu, under **Settings**:
+
+- **Remember changes**: per video, the same sound for all of them, or not at all.
+- **Key up to ±36** semitones instead of ±11.
+- **Low latency**: the sound about 20 ms closer to the picture.
+- **Snap to the beat**: under Practise, tap **Tap** along with the music. Loop
+  ends and new markers then land on the beat. Hold `Alt` to drag freely.
+- **Forward and back step**, from 1 to 30 seconds.
+- **Listen while dragging**: a paused song plays a little from where you stop.
+- **Mouse wheel** over key, speed and tuning.
+- **MIDI**: a pedal or keyboard for the same commands, while the side panel is
+  open. Chrome asks for it once. Then press `+` in **Shortcuts** and something on
+  the device.
+
 ## Install
 
 Needs Chrome 116 or newer, on a computer.

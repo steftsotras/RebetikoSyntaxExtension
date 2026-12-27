@@ -22,7 +22,9 @@ KEYS
 In the extension's window: arrows up and down change the key, - and = the speed,
 [ and ] the tuning, left and right move 5 seconds, space plays and pauses.
 On the YouTube page the same keys work together with Alt, except space, left
-and right, which are YouTube's own. Menu > "Shortcuts" has them all.
+and right, which are YouTube's own. Menu > "Shortcuts" has them all, and lets you
+change them. Menu > "Settings" has the rest: what is remembered, a wider key
+range, low latency, snapping to the beat, MIDI pedals.
 
 ON REBETIKOSYNTAX (rempetiko-syntax.vercel.app)
 Menu > "Add to RebetikoSyntax" opens the site with the video you are on. Choose
