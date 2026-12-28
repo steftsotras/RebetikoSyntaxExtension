@@ -23,6 +23,7 @@
   --signal-fill:light-dark(#0b57d01f,#7cacf82e);
   --on-signal:light-dark(#ffffff,#062e6f);
   --danger:light-dark(#b3261e,#f2938c);
+  --mark:light-dark(#c6b076,#9b874c);           /* the logo's arc, on its ink disc: RebetikoSyntax's gold, always */
   --yt:#ff0033;                                 /* only YouTube's own progress and mark */
   --font:'Commissioner','Segoe UI',system-ui,sans-serif;
   /* type: 6 sizes */
@@ -38,9 +39,9 @@
 :root[data-theme=dark]{color-scheme:dark}
 /* each syntax changes its signal and nothing else */
 :root[data-brand=rebetiko]{
-  --signal:light-dark(#17734a,#5fcf9a);
-  --signal-fill:light-dark(#17734a1f,#5fcf9a2b);
-  --on-signal:light-dark(#ffffff,#00391f);
+  --signal:light-dark(#6f5a1c,#c6b076);
+  --signal-fill:light-dark(#6f5a1c1f,#c6b0762b);
+  --on-signal:light-dark(#ffffff,#14110a);
 }
 @media(min-width:600px){:root{--gutter:24px}}
 *{box-sizing:border-box;min-width:0}

@@ -22,7 +22,7 @@ const dec = (s) => (EL ? String(s).replace('.', ',') : String(s));
 const mt = (s) => { const d = Math.floor(Math.max(0, s) * 10 + 1e-6); return mmss(d / 10) + dec('.' + (d % 10)); };
 const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');
 const thumb = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-const MARK = '<svg class="mark" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--ink)"/><path d="M13 5.5A7.5 7.5 0 1 1 5.5 13" fill="none" stroke="var(--signal)" stroke-width="2.5" stroke-linecap="round"/><circle cx="13" cy="13" r="2.5" fill="var(--bg)"/></svg>';
+const MARK = '<svg class="mark" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--ink)"/><path d="M13 5.5A7.5 7.5 0 1 1 5.5 13" fill="none" stroke="var(--mark)" stroke-width="2.5" stroke-linecap="round"/><circle cx="13" cy="13" r="2.5" fill="var(--bg)"/></svg>';
 
 const pr = () => D.practice, dur = () => D.video?.duration || 0;
 const isAd = () => D.ad, isLive = () => D.video?.kind === 'live', isShort = () => D.video?.kind === 'short';

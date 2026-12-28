@@ -1,18 +1,97 @@
 # RebetikoSyntax for YouTube
 
-A Chrome extension for musicians who learn from YouTube. On any video: change
-key, tuning and speed, loop a part, and follow the lyrics when the song is one
-[RebetikoSyntax](https://rempetiko-syntax.vercel.app) knows.
+A free Chrome extension for musicians who learn from YouTube. On any video:
+change key, tuning and speed, loop a part, and find lyrics.
 
-On RebetikoSyntax itself, the same tools work on the videos that play there.
-**Add to RebetikoSyntax**, in the extension's menu, saves the video you are on
-as a recording of a song.
+On [RebetikoSyntax](https://rempetiko-syntax.vercel.app) itself, the same tools
+work on the videos that play there.
+
+## Download and install
+
+You need a computer with **Google Chrome**. It takes about two minutes, and you
+only do it once. ([Ελληνικά](#κατέβασμα-και-εγκατάσταση))
+
+### 1. Download it
+
+**[⬇ Download the extension (zip)](https://github.com/steftsotras/RebetikoSyntaxExtension/releases/latest/download/RebetikoSyntax-for-YouTube.zip)**
+
+It goes to your **Downloads** folder.
+
+### 2. Unzip it
+
+- **Windows:** right-click the zip, choose **Extract All…**, then **Extract**.
+- **Mac:** double-click the zip.
+
+You get a normal folder. Move it somewhere you will keep it, like **Documents**:
+if you delete it, the extension stops working.
+
+### 3. Add it to Chrome
+
+1. In Chrome, click the address bar at the top, type `chrome://extensions` and
+   press **Enter**.
+2. Turn on **Developer mode**, the switch at the top right. Three buttons appear
+   at the top left.
+3. Click **Load unpacked**.
+4. Open the folder you unzipped, click once on the folder inside it named
+   **extension**, and press **Select Folder**.
+
+You should now see **Rebetiko Syntax** in the list.
+
+### 4. Try it
+
+1. Open [YouTube](https://www.youtube.com). If it was already open, reload the
+   page.
+2. Play a song.
+3. Press **Alt+S** (on a Mac, **Option+S**). The tools open beside the video.
+4. Press **Start**. You only do this the first time.
+
+To have its button always at hand, click the puzzle piece at the top right of
+Chrome, then the pin next to **Rebetiko Syntax**.
+
+### If something goes wrong
+
+| | |
+| --- | --- |
+| “Manifest file is missing” | You chose the outer folder. Choose the one inside it named `extension`. |
+| Only the zip shows, no folder | It isn't unzipped yet: do step 2 first. |
+| Nothing happens on YouTube | Reload the YouTube page. |
+| It stopped working one day | The folder was moved or deleted. Do step 3 again. |
+| Chrome asks about developer mode extensions | That is normal for an extension from outside the Chrome Web Store. Keep it on. |
+
+### Update to a new version
+
+Download and unzip it again, and put the new `extension` folder in place of the
+old one. Then open `chrome://extensions`, press the round arrow on **Rebetiko
+Syntax**, and reload YouTube.
+
+### Κατέβασμα και εγκατάσταση
+
+Θέλει υπολογιστή με **Google Chrome**.
+
+1. **[⬇ Κατέβασε την επέκταση (zip)](https://github.com/steftsotras/RebetikoSyntaxExtension/releases/latest/download/RebetikoSyntax-for-YouTube.zip)**.
+   Πάει στον φάκελο «Λήψεις».
+2. Αποσυμπίεσέ το: δεξί κλικ στο zip και **Εξαγωγή όλων** (σε Mac, διπλό κλικ).
+   Βάλε τον φάκελο κάπου που θα μείνει, π.χ. στα «Έγγραφα». Αν τον σβήσεις, η
+   επέκταση σταματά.
+3. Στο Chrome γράψε στη γραμμή διευθύνσεων `chrome://extensions` και πάτα
+   **Enter**.
+4. Άνοιξε τον διακόπτη **Λειτουργία για προγραμματιστές**, πάνω δεξιά.
+5. Πάτα το κουμπί **Load unpacked** (φόρτωση μη συμπιεσμένης επέκτασης), πάνω
+   αριστερά, και διάλεξε τον φάκελο **extension**, μέσα σε αυτόν που
+   αποσυμπίεσες.
+6. Άνοιξε ή ανανέωσε το YouTube, παίξε ένα τραγούδι, πάτα **Alt+S** και
+   μετά **Start**.
+
+## What it looks like
 
 ![A 1940 recording on YouTube, with the extension beside it: the lyrics, and buttons for key, speed and tuning](docs/panel.jpg)
 
 It opens beside the video, or as a small window from the toolbar:
 
 <img src="docs/popup.png" width="380" alt="The small window: key, speed, tuning, and the lyrics under them">
+
+**Add to RebetikoSyntax**, in the extension's menu, saves the video you are on
+as a recording of a song.
 
 ## Shortcuts
 
@@ -52,21 +131,6 @@ In the menu, under **Settings**:
 - **MIDI**: a pedal or keyboard for the same commands, while the side panel is
   open. Chrome asks for it once. Then press `+` in **Shortcuts** and something on
   the device.
-
-## Install
-
-Needs Chrome 116 or newer, on a computer.
-
-1. Download the zip from
-   [Releases](https://github.com/steftsotras/RebetikoSyntaxExtension/releases/latest)
-   and extract it to a folder you will keep.
-2. Open `chrome://extensions` and turn on **Developer mode**, top right.
-3. Press **Load unpacked** and choose the folder named `extension`.
-4. Reload YouTube, play a song, and press **Alt+S**.
-
-To update, replace the `extension` folder with the new one in the same place,
-press the round arrow on the extension in `chrome://extensions`, and reload
-YouTube. [INSTALL.txt](INSTALL.txt) has the same steps for the zip.
 
 ## The code
 

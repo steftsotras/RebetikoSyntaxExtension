@@ -184,7 +184,7 @@ const DO = {
   async next() { let id = null; await changeQueue((q) => { id = q[0]?.videoId ?? null; return q.slice(1); }); return id; },
   /** `shared`: the sound to start «the same for all» from. */
   prefs: ({ patch, shared }) => (patch ? inOrder(async () => { if (patch.same && shared) await chrome.storage.local.set({ shared: SX.soundPart(shared) }); return setPrefs(patch); }) : getPrefs()),
-  badge({ text }, tabId) { if (tabId) { chrome.action.setBadgeText({ tabId, text }); chrome.action.setBadgeBackgroundColor({ tabId, color: '#17734a' }); chrome.action.setBadgeTextColor?.({ tabId, color: '#ffffff' }); } return true; }
+  badge({ text }, tabId) { if (tabId) { chrome.action.setBadgeText({ tabId, text }); chrome.action.setBadgeBackgroundColor({ tabId, color: '#c6b076' }); chrome.action.setBadgeTextColor?.({ tabId, color: '#14110a' }); } return true; }
 };
 const FROM_PAGE = new Set(['next', 'load', 'save', 'played', 'match', 'song', 'prefs', 'badge']);
 
