@@ -1,26 +1,21 @@
 # RebetikoSyntax for YouTube
+![A 1940 recording on YouTube, with the extension beside it: the lyrics, and buttons for key, speed and tuning](docs/panel.jpg)
 
 A free Chrome extension for musicians who learn from YouTube. On any video:
 change key, tuning and speed, loop a part, and find lyrics.
-
 On [RebetikoSyntax](https://rempetiko-syntax.vercel.app) itself, the same tools
 work on the videos that play there.
 
 ## Download and install
 
 You need a computer with **Google Chrome**. It takes about two minutes, and you
-only do it once. ([Ελληνικά](#κατέβασμα-και-εγκατάσταση))
+only do it once.
 
 ### 1. Download it
 
 **[⬇ Download the extension (zip)](https://github.com/steftsotras/RebetikoSyntaxExtension/releases/latest/download/RebetikoSyntax-for-YouTube.zip)**
 
-It goes to your **Downloads** folder.
-
 ### 2. Unzip it
-
-- **Windows:** right-click the zip, choose **Extract All…**, then **Extract**.
-- **Mac:** double-click the zip.
 
 You get a normal folder. Move it somewhere you will keep it, like **Documents**:
 if you delete it, the extension stops working.
@@ -64,27 +59,7 @@ Download and unzip it again, and put the new `extension` folder in place of the
 old one. Then open `chrome://extensions`, press the round arrow on **Rebetiko
 Syntax**, and reload YouTube.
 
-### Κατέβασμα και εγκατάσταση
-
-Θέλει υπολογιστή με **Google Chrome**.
-
-1. **[⬇ Κατέβασε την επέκταση (zip)](https://github.com/steftsotras/RebetikoSyntaxExtension/releases/latest/download/RebetikoSyntax-for-YouTube.zip)**.
-   Πάει στον φάκελο «Λήψεις».
-2. Αποσυμπίεσέ το: δεξί κλικ στο zip και **Εξαγωγή όλων** (σε Mac, διπλό κλικ).
-   Βάλε τον φάκελο κάπου που θα μείνει, π.χ. στα «Έγγραφα». Αν τον σβήσεις, η
-   επέκταση σταματά.
-3. Στο Chrome γράψε στη γραμμή διευθύνσεων `chrome://extensions` και πάτα
-   **Enter**.
-4. Άνοιξε τον διακόπτη **Λειτουργία για προγραμματιστές**, πάνω δεξιά.
-5. Πάτα το κουμπί **Load unpacked** (φόρτωση μη συμπιεσμένης επέκτασης), πάνω
-   αριστερά, και διάλεξε τον φάκελο **extension**, μέσα σε αυτόν που
-   αποσυμπίεσες.
-6. Άνοιξε ή ανανέωσε το YouTube, παίξε ένα τραγούδι, πάτα **Alt+S** και
-   μετά **Start**.
-
-## What it looks like
-
-![A 1940 recording on YouTube, with the extension beside it: the lyrics, and buttons for key, speed and tuning](docs/panel.jpg)
+## Compact Mode
 
 It opens beside the video, or as a small window from the toolbar:
 
