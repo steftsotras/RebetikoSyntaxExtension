@@ -2,7 +2,7 @@
    the page around it is RebetikoSyntax, and gives it the same sound engine: key, tuning, speed, EQ.
    The page asks with postMessage; nothing else of the frame is read or changed, and nothing is saved. */
 (() => {
-  const SITES = [SXSources.site], parentOrigin = location.ancestorOrigins?.[0];
+  const SITES = SXSources.sites, parentOrigin = location.ancestorOrigins?.[0];
   if (top === self || !SITES.includes(parentOrigin)) return;
   const LIMITS = { semitones: 13, formant: 12, reducer: 1, low: 15, mid: 15, high: 15 };
   const tell = (m) => parent.postMessage({ syntax: 1, ...m }, parentOrigin);

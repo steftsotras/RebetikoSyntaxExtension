@@ -3,7 +3,7 @@
 
 A free Chrome extension for musicians who learn from YouTube. On any video:
 change key, tuning and speed, loop a part, and find lyrics.
-On [RebetikoSyntax](https://rempetiko-syntax.vercel.app) itself, the same tools
+On [RebetikoSyntax](https://www.rebetikosyntax.com) itself, the same tools
 work on the videos that play there.
 
 ## Download and install

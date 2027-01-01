@@ -32,7 +32,7 @@ and right, which are YouTube's own. Menu > "Shortcuts" has them all, and lets yo
 change them. Menu > "Settings" has the rest: what is remembered, a wider key
 range, low latency, snapping to the beat, MIDI pedals.
 
-ON REBETIKOSYNTAX (rempetiko-syntax.vercel.app)
+ON REBETIKOSYNTAX (www.rebetikosyntax.com)
 Menu > "Add to RebetikoSyntax" opens the site with the video you are on. Choose
 the song and press the button. Signed in as an admin, the recording goes into
 the catalogue for everyone. Signed in as anyone else, it stays in your own

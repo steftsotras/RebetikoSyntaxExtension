@@ -2,11 +2,11 @@
   "manifest_version": 3,
   "name": "Rebetiko Syntax for YouTube",
   "short_name": "Rebetiko Syntax",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Practise rebetiko on YouTube and on RebetikoSyntax: change key, speed and tuning, loop any part, and find the lyrics.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel"],
-  "host_permissions": ["https://www.youtube.com/*", "https://rempetiko-syntax.vercel.app/*"],
+  "host_permissions": ["https://www.youtube.com/*", "https://www.rebetikosyntax.com/*", "https://rempetiko-syntax.vercel.app/*"],
   "background": { "service_worker": "worker.js" },
   "action": { "default_title": "Rebetiko Syntax", "default_popup": "ui/popup.html", "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" } },
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
@@ -22,7 +22,7 @@
     "all_frames": true,
     "run_at": "document_idle"
   }, {
-    "matches": ["https://rempetiko-syntax.vercel.app/*"],
+    "matches": ["https://www.rebetikosyntax.com/*", "https://rempetiko-syntax.vercel.app/*"],
     "js": ["page/here.js"],
     "run_at": "document_start"
   }],
