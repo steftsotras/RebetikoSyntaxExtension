@@ -1,10 +1,12 @@
-# RebetikoSyntax for YouTube
+# RebetikoSyntaxExtension
 ![A 1940 recording on YouTube, with the extension beside it: the lyrics, and buttons for key, speed and tuning](docs/panel.jpg)
 
-A free Chrome extension for musicians who learn from YouTube. On any video:
-change key, tuning and speed, loop a part, and find lyrics.
-On [RebetikoSyntax](https://www.rebetikosyntax.com) itself, the same tools
-work on the videos that play there.
+The free Chrome extension of [RebetikoSyntax](https://www.rebetikosyntax.com).
+
+- **On RebetikoSyntax**, you need it to change the **key**, **tuning** and **EQ**
+  of the songs that play from YouTube. Without it, the key changes only the chords.
+- **On YouTube**, it gives you the same tools on any video. You can also loop a
+  part and find the lyrics.
 
 ## Download and install
 
@@ -13,7 +15,7 @@ only do it once.
 
 ### 1. Download it
 
-**[⬇ Download the extension (zip)](https://github.com/steftsotras/RebetikoSyntaxExtension/releases/latest/download/RebetikoSyntax-for-YouTube.zip)**
+**[⬇ Download the extension (zip)](https://github.com/steftsotras/RebetikoSyntaxExtension/releases/latest/download/RebetikoSyntaxExtension.zip)**
 
 ### 2. Unzip it
 
@@ -30,9 +32,15 @@ if you delete it, the extension stops working.
 4. Open the folder you unzipped, click once on the folder inside it named
    **extension**, and press **Select Folder**.
 
-You should now see **Rebetiko Syntax** in the list.
+You should now see **RebetikoSyntaxExtension** in the list.
 
 ### 4. Try it
+
+**On RebetikoSyntax:** open [the site](https://www.rebetikosyntax.com), or reload
+it, and play a song. Key and tuning are in the player, under **Practice**, and EQ
+under **Sound**.
+
+**On YouTube:**
 
 1. Open [YouTube](https://www.youtube.com). If it was already open, reload the
    page.
@@ -41,7 +49,7 @@ You should now see **Rebetiko Syntax** in the list.
 4. Press **Start**. You only do this the first time.
 
 To have its button always at hand, click the puzzle piece at the top right of
-Chrome, then the pin next to **Rebetiko Syntax**.
+Chrome, then the pin next to **RebetikoSyntaxExtension**.
 
 ### If something goes wrong
 
@@ -49,19 +57,19 @@ Chrome, then the pin next to **Rebetiko Syntax**.
 | --- | --- |
 | “Manifest file is missing” | You chose the outer folder. Choose the one inside it named `extension`. |
 | Only the zip shows, no folder | It isn't unzipped yet: do step 2 first. |
-| Nothing happens on YouTube | Reload the YouTube page. |
+| Nothing happens on RebetikoSyntax or YouTube | Reload the page. |
 | It stopped working one day | The folder was moved or deleted. Do step 3 again. |
 | Chrome asks about developer mode extensions | That is normal for an extension from outside the Chrome Web Store. Keep it on. |
 
 ### Update to a new version
 
 Download and unzip it again, and put the new `extension` folder in place of the
-old one. Then open `chrome://extensions`, press the round arrow on **Rebetiko
-Syntax**, and reload YouTube.
+old one. Then open `chrome://extensions`, press the round arrow on
+**RebetikoSyntaxExtension**, and reload RebetikoSyntax and YouTube.
 
 ## Compact Mode
 
-It opens beside the video, or as a small window from the toolbar:
+On YouTube it opens beside the video, or as a small window from the toolbar:
 
 <img src="docs/popup.png" width="380" alt="The small window: key, speed, tuning, and the lyrics under them">
 

@@ -1,4 +1,5 @@
-﻿REBETIKO SYNTAX FOR YOUTUBE: INSTALL ON A COMPUTER
+﻿REBETIKOSYNTAXEXTENSION: INSTALL ON A COMPUTER
+For the songs on RebetikoSyntax (www.rebetikosyntax.com), and for YouTube.
 Needs Google Chrome 116 or newer.
 
 NEW INSTALL
@@ -9,8 +10,10 @@ NEW INSTALL
    Turn on "Developer mode" (the switch at the top right).
 3. Press "Load unpacked" (top left), open the folder you unzipped, and choose
    the folder inside it named  extension.
-4. Open YouTube (reload it if it was already open), play a song, press Alt+S,
-   then press Start. There is nothing else to connect.
+4. On RebetikoSyntax: open the site, or reload it, and play a song. Key, tuning
+   and EQ now work in its player.
+5. On YouTube: open it, or reload it, play a song, press Alt+S, then press
+   Start. There is nothing else to connect.
 
 If it says "Manifest file is missing", you chose the outer folder: choose the
 one inside it named  extension.
@@ -18,9 +21,10 @@ one inside it named  extension.
 UPDATE FROM AN EARLIER VERSION
 1. Replace the old  extension  folder with the new one, in the same place.
    In another place Chrome sees a new extension, with an empty history.
-2. In  chrome://extensions  press the round arrow on Rebetiko Syntax.
-3. Reload YouTube.
+2. In  chrome://extensions  press the round arrow on RebetikoSyntaxExtension.
+3. Reload RebetikoSyntax and YouTube.
 
+ON YOUTUBE
 The clock button opens Up next, Recent and Lists. Alt+N plays the next song.
 If it says "Click the video once", click on the video.
 
@@ -33,9 +37,10 @@ change them. Menu > "Settings" has the rest: what is remembered, a wider key
 range, low latency, snapping to the beat, MIDI pedals.
 
 ON REBETIKOSYNTAX (www.rebetikosyntax.com)
-Menu > "Add to RebetikoSyntax" opens the site with the video you are on. Choose
-the song and press the button. Signed in as an admin, the recording goes into
-the catalogue for everyone. Signed in as anyone else, it stays in your own
-recordings.
-While the extension is on, key, tuning, exact speed, voice and EQ also work on
-the YouTube videos that play inside RebetikoSyntax.
+Key, tuning, exact speed, voice and EQ work on the YouTube videos that play
+inside the site. Without the extension, the key changes only the chords.
+
+From YouTube, menu > "Add to RebetikoSyntax" opens the site with the video you
+are on. Choose the song and press the button. Signed in as an admin, the
+recording goes into the catalogue for everyone. Signed in as anyone else, it
+stays in your own recordings.

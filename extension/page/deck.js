@@ -44,7 +44,7 @@
     const text = k ? (k > 0 ? '+' : '−') + Math.abs(k) : '';
     if (text !== lastBadge) { lastBadge = text; ask({ t: 'badge', text }); }
     const el_ = prefs.lang === 'el', speed = on && !S.original && p.speed !== 1 ? Math.round(p.speed * 100) + '%' : '';
-    button.update({ show: alive && prefs.pageButton && S.video?.kind === 'video' || alive && prefs.pageButton && S.video?.kind === 'live', text: [text, speed].filter(Boolean).join(' · '), name: el_ ? 'Εξάσκηση με Rebetiko Syntax (Alt+S)' : 'Practise with Syntax (Alt+S)' });
+    button.update({ show: alive && prefs.pageButton && S.video?.kind === 'video' || alive && prefs.pageButton && S.video?.kind === 'live', text: [text, speed].filter(Boolean).join(' · '), name: el_ ? 'Εξάσκηση με RebetikoSyntax (Alt+S)' : 'Practise with RebetikoSyntax (Alt+S)' });
   }
 
   /* ---------- applying ---------- */
